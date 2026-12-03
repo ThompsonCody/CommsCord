@@ -1,0 +1,62 @@
+package com.overdrive.app.model
+
+import com.overdrive.app.location.SpeedUpdate
+import com.overdrive.app.media.MusicStatus
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DriveStateTest {
+    @Test
+    fun repeatedStartKeepsTheOriginalSession() {
+        val state = DriveState().start(DriveMode.Live, 1_000).tick(6_000).start(DriveMode.Demo, 8_000)
+        assertTrue(state.isActive)
+        assertEquals(DriveMode.Live, state.mode)
+        assertEquals(1_000L, state.startedAtMillis)
+        assertEquals(5L, state.elapsedSeconds)
+    }
+
+    @Test
+    fun stopClearsPresenceAndTimerButKeepsSharingChoices() {
+        val stopped = DriveState(shareMusic = false).start(DriveMode.Live, 1_000).tick(6_000)
+            .copy(gps = SpeedUpdate.Reading(64), music = MusicStatus.Playing("Song", "Artist")).stop()
+        assertFalse(stopped.isActive)
+        assertEquals(0L, stopped.elapsedSeconds)
+        assertFalse(stopped.shareMusic)
+        assertEquals(SpeedUpdate.WaitingForFix, stopped.gps)
+        assertEquals(MusicStatus.Unavailable, stopped.music)
+        assertEquals(stopped, stopped.tick(20_000))
+    }
+
+    @Test
+    fun hiddenFieldsAreAbsentFromThePresenceText() {
+        val privateState = DriveState(shareSpeed = false, shareMusic = false).start(DriveMode.Demo, 1_000)
+        assertEquals(64, privateState.speedKmh)
+        assertNull(privateState.presenceSpeedKmh)
+        assertNull(privateState.presenceTrack)
+    }
+
+    @Test
+    fun liveSessionNeverFallsBackToDemoInputs() {
+        val live = DriveState().start(DriveMode.Live, 1_000)
+        assertNull(live.presenceSpeedKmh)
+        assertNull(live.presenceTrack)
+        assertEquals(0, live.copy(gps = SpeedUpdate.Reading(0)).presenceSpeedKmh)
+    }
+
+    @Test
+    fun timerUsesElapsedTimeRatherThanCountingUpdates() {
+        val state = DriveState().start(DriveMode.Live, 1_000).tick(26_500)
+        assertEquals(25L, state.elapsedSeconds)
+        assertEquals(0L, state.tick(0).elapsedSeconds)
+    }
+
+    @Test
+    fun durationFormatsHoursAndClampsInvalidInput() {
+        assertEquals("00:00:00", formatDuration(-1))
+        assertEquals("00:24:18", formatDuration(1_458))
+        assertEquals("01:01:01", formatDuration(3_661))
+    }
+}
