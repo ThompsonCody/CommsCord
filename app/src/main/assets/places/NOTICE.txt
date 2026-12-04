@@ -1,0 +1,10 @@
+CommsCord worldwide place directory
+
+Source: GeoNames (https://www.geonames.org/), worldwide cities500 and country/administrative names.
+Data available under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+
+Modified by retaining populated-place labels, selected aliases, population and coordinates;
+building search keys; excluding neighborhood subdivisions; and compressing the result.
+Input files from https://download.geonames.org/export/dump/ on 2026-12-03.
+See tools/places/build-geonames.mjs in the project source for the conversion.

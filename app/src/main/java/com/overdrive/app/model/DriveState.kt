@@ -14,6 +14,7 @@ data class DriveState(
     val gps: SpeedUpdate = SpeedUpdate.WaitingForFix,
     val music: MusicStatus = MusicStatus.Unavailable,
     val shareSpeed: Boolean = true,
+    val shareMappedLimit: Boolean = false,
     val shareMusic: Boolean = true,
 ) {
     val isActive: Boolean get() = mode != null
@@ -29,7 +30,14 @@ data class DriveState(
             DriveMode.Demo -> MusicStatus.Playing(title = "Very Noise", artist = "Igorrr")
             null -> null
         }
+    val mappedLimitKmh: Int?
+        get() = when (mode) {
+            DriveMode.Live -> (gps as? SpeedUpdate.Reading)?.mappedLimitKmh
+            DriveMode.Demo -> 60
+            null -> null
+        }
     val presenceSpeedKmh: Int? get() = speedKmh?.takeIf { shareSpeed }
+    val presenceMappedLimitKmh: Int? get() = mappedLimitKmh?.takeIf { shareMappedLimit }
     val presenceTrack: MusicStatus.Playing? get() = track?.takeIf { shareMusic }
 
     fun start(mode: DriveMode, nowMillis: Long): DriveState =

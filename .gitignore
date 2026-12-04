@@ -9,5 +9,7 @@ local.properties
 *.jks
 *.keystore
 work/
+tools/road-pack/node_modules/
 outputs/*.apk
 outputs/*.aab
+outputs/*.zip

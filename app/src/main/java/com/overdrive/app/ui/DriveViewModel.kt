@@ -84,6 +84,10 @@ class DriveViewModel(
         mutableState.update { it.copy(shareSpeed = share) }
     }
 
+    fun setShareMappedLimit(share: Boolean) {
+        mutableState.update { it.copy(shareMappedLimit = share) }
+    }
+
     fun setShareMusic(share: Boolean) {
         mutableState.update { it.copy(shareMusic = share) }
     }

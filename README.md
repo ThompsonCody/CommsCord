@@ -6,7 +6,9 @@ An Android-first experiment in sharing real-world driving activity through Disco
 
 Start and end a manual session. With precise location enabled, the app reads speed from Android GPS. If the reading disappears or becomes unreliable, the activity preview falls back to **On the road**. Optional notification access lets the app read the title and artist from an active Android media session. You can also try a demo with sample data and no permissions.
 
-The card is an in-app preview. Publishing requires a registered Discord application with SDK access through the Developer Portal. The alpha accesses GPS and media only while a live session is open on screen. It keeps coordinates out of its session state and stores no history. The timer and session choices survive rotation, and a process restart resets them.
+In **Offline maps**, search for a city worldwide or enter decimal latitude and longitude. Download the areas you need before driving. Each pack covers a roughly 20 × 20 km area, can be refreshed or removed, and works without a connection after downloading. CommsCord shows the mapped speed limit when two GPS readings agree on a confident road match. GPS speed still works where mapped limits are missing. **Mapped speed limit** is an opt-in field on the activity card.
+
+The card is an in-app preview. During a live session, **Copy Discord status text** copies a snapshot that you can paste into Discord's custom status. Automatic Rich Presence requires a registered Discord application with official SDK access. The alpha accesses GPS and media while the drive screen is active and stores no drive history. The current session and choices survive rotation. Downloaded maps persist after an app restart.
 
 Read the [alpha walkthrough](outputs/alpha-guide.md) and [Discord integration checkpoint](outputs/discord-alpha-checkpoint.md).
 
@@ -40,6 +42,7 @@ Gradle's wrapper and distribution are pinned; the distribution checksum is in `g
 | `model/DriveState.kt` | Immutable session state, activity card fields and duration rules |
 | `ui/DriveViewModel.kt` | Handles actions and produces observable screen state |
 | `location/AndroidSpeedSource.kt` | Converts fresh GPS readings into speed and removes the listener when collection stops |
+| `location/RoadIndex.kt` and `location/RoadLimitMatcher.kt` | Match GPS fixes to nearby roads and publish a limit only after two readings agree |
 | `media/AndroidMusicSource.kt` | Reads title and artist from the active media session, if access was granted |
 | `ui/DriveScreen.kt` | Displays state and sends user actions back |
 | `ui/CommsCordTheme.kt` | Shared colors and Material theme |
@@ -47,6 +50,10 @@ Gradle's wrapper and distribution are pinned; the distribution checksum is in `g
 | `app/src/test/.../DriveStateTest.kt` | Session timing and sharing-rule checks |
 
 Kotlin source paths are relative to `app/src/main/java/com/overdrive/app/` in the table.
+
+## Offline road data
+
+Place search uses a bundled [GeoNames catalogue](app/src/main/assets/places/NOTICE.txt). When you tap **Download**, the app sends the bounds of the area you selected to a public OpenStreetMap Overpass provider. The VK Maps endpoint is the first provider in the alpha, with FOSSGIS and Private.coffee as fallbacks. Service availability and speed-limit coverage vary. Live GPS fixes stay on the device. © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), road data available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 
 ## Next checkpoint
 

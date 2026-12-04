@@ -43,7 +43,19 @@ class DriveStateTest {
         val live = DriveState().start(DriveMode.Live, 1_000)
         assertNull(live.presenceSpeedKmh)
         assertNull(live.presenceTrack)
+        assertNull(live.mappedLimitKmh)
         assertEquals(0, live.copy(gps = SpeedUpdate.Reading(0)).presenceSpeedKmh)
+    }
+
+    @Test
+    fun mappedLimitIsOptInAndDisappearsWhenTheGpsReadingIsLost() {
+        val live = DriveState().start(DriveMode.Live, 1_000).copy(gps = SpeedUpdate.Reading(62, 60))
+        assertEquals(60, live.mappedLimitKmh)
+        assertNull(live.presenceMappedLimitKmh)
+        val sharing = live.copy(shareMappedLimit = true)
+        assertEquals(60, sharing.presenceMappedLimitKmh)
+        assertNull(sharing.clearLiveInputs().presenceMappedLimitKmh)
+        assertNull(sharing.stop().presenceMappedLimitKmh)
     }
 
     @Test

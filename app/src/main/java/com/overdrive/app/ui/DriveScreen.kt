@@ -1,5 +1,9 @@
 package com.overdrive.app.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,12 +32,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,11 +59,14 @@ import kotlin.math.roundToInt
 @Composable
 fun DriveScreen(
     state: DriveState,
+    hasOfflineMaps: Boolean,
+    onOpenMaps: () -> Unit,
     onStart: () -> Unit,
     onDemo: () -> Unit,
     onStop: () -> Unit,
     onSpeedChanged: (Int) -> Unit,
     onShareSpeedChanged: (Boolean) -> Unit,
+    onShareMappedLimitChanged: (Boolean) -> Unit,
     onShareMusicChanged: (Boolean) -> Unit,
     onEnableSpeed: () -> Unit,
     onLocationSettings: () -> Unit,
@@ -108,9 +122,12 @@ fun DriveScreen(
                 fontWeight = FontWeight.Bold,
             )
             if (state.isActive) {
-                DriveMetrics(state, onSpeedChanged, onEnableSpeed, onLocationSettings, onAppSettings)
+                DriveMetrics(state, hasOfflineMaps, onSpeedChanged, onEnableSpeed, onLocationSettings, onAppSettings)
+                PresenceSection(state)
+            } else {
+                TextButton(onClick = onOpenMaps) { Text(stringResource(R.string.offline_maps)) }
+                SupportingText(R.string.maps_ready_hint)
             }
-            PresenceSection(state)
             if (state.isActive) {
                 if (state.mode == DriveMode.Live) {
                     MusicSection(state.music, onEnableMusic)
@@ -118,6 +135,8 @@ fun DriveScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     SectionTitle(R.string.preview_settings)
                     SharingOption(R.string.share_speed, state.shareSpeed, onShareSpeedChanged)
+                    HorizontalDivider()
+                    SharingOption(R.string.share_mapped_limit, state.shareMappedLimit, onShareMappedLimitChanged)
                     HorizontalDivider()
                     SharingOption(R.string.share_music, state.shareMusic, onShareMusicChanged)
                 }
@@ -129,6 +148,7 @@ fun DriveScreen(
 @Composable
 private fun DriveMetrics(
     state: DriveState,
+    hasOfflineMaps: Boolean,
     onSpeedChanged: (Int) -> Unit,
     onEnableSpeed: () -> Unit,
     onLocationSettings: () -> Unit,
@@ -156,6 +176,18 @@ private fun DriveMetrics(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(stringResource(R.string.speed_units), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            val mappedLimit = state.mappedLimitKmh
+            if (mappedLimit != null) {
+                Text(
+                    stringResource(R.string.mapped_limit_value, mappedLimit),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            } else if (state.gps is SpeedUpdate.Reading) {
+                SupportingText(if (hasOfflineMaps) R.string.mapped_limit_unavailable else R.string.mapped_limit_needs_map)
+            }
+            if (state.mode == DriveMode.Live && mappedLimit != null) {
+                RoadMapAttribution()
             }
             if (state.mode == DriveMode.Demo) {
                 val sliderLabel = stringResource(R.string.speed_slider)
@@ -186,11 +218,26 @@ private fun DriveMetrics(
 }
 
 @Composable
+private fun RoadMapAttribution() {
+    val credit = stringResource(R.string.road_map_credit)
+    val style = SpanStyle(textDecoration = TextDecoration.Underline)
+    Text(
+        text = buildAnnotatedString {
+            withLink(LinkAnnotation.Url("https://www.openstreetmap.org/copyright", TextLinkStyles(style = style))) {
+                append(credit)
+            }
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
 private fun PresenceSection(state: DriveState) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(R.string.preview_heading)
-        SupportingText(R.string.discord_unconnected)
         if (state.isActive) {
+            val details = presenceDetails(state)
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF25262E)),
                 shape = RoundedCornerShape(16.dp),
@@ -209,10 +256,8 @@ private fun PresenceSection(state: DriveState) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         SupportingText(R.string.playing)
                         Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold)
-                        val speed = state.presenceSpeedKmh
                         Text(
-                            if (speed == null) stringResource(R.string.on_the_road)
-                            else stringResource(R.string.driving_speed, speed),
+                            details,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         state.presenceTrack?.let { TrackText(it) }
@@ -224,8 +269,39 @@ private fun PresenceSection(state: DriveState) {
                     }
                 }
             }
+            if (state.mode == DriveMode.Live) {
+                val track = state.presenceTrack?.let { trackLabel(it) }
+                CopyStatusButton(listOfNotNull(details, track).joinToString(" · "))
+            }
         }
     }
+}
+
+@Composable
+private fun presenceDetails(state: DriveState): String {
+    val speed = state.presenceSpeedKmh
+    val limit = state.presenceMappedLimitKmh
+    return when {
+        speed != null && limit != null -> stringResource(R.string.driving_speed_and_limit, speed, limit)
+        speed != null -> stringResource(R.string.driving_speed, speed)
+        limit != null -> stringResource(R.string.on_the_road_with_limit, limit)
+        else -> stringResource(R.string.on_the_road)
+    }
+}
+
+@Composable
+private fun CopyStatusButton(status: String) {
+    val context = LocalContext.current
+    val label = stringResource(R.string.copy_status)
+    TextButton(onClick = {
+        val singleLine = status.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
+        val cut = singleLine.take(119).trimEnd()
+        val text = if (singleLine.length <= 120) singleLine else cut.dropLastWhile { it.isHighSurrogate() } + "…"
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, text))
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(context, R.string.status_copied, Toast.LENGTH_SHORT).show()
+        }
+    }) { Text(label) }
 }
 
 @Composable
@@ -245,11 +321,13 @@ private fun MusicSection(music: MusicStatus, onEnableMusic: () -> Unit) {
 
 @Composable
 private fun TrackText(track: MusicStatus.Playing) {
+    Text(trackLabel(track), style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun trackLabel(track: MusicStatus.Playing): String {
     val artist = track.artist
-    Text(
-        if (artist == null) track.title else stringResource(R.string.track_with_artist, artist, track.title),
-        style = MaterialTheme.typography.bodyMedium,
-    )
+    return if (artist == null) track.title else stringResource(R.string.track_with_artist, artist, track.title)
 }
 
 @Composable
@@ -284,6 +362,21 @@ private fun SupportingText(label: Int) {
 @Composable
 private fun DriveScreenPreview() {
     CommsCordTheme {
-        DriveScreen(DriveState().start(DriveMode.Demo, 0), {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        DriveScreen(
+            state = DriveState(shareMappedLimit = true).start(DriveMode.Demo, 0),
+            hasOfflineMaps = false,
+            onOpenMaps = {},
+            onStart = {},
+            onDemo = {},
+            onStop = {},
+            onSpeedChanged = {},
+            onShareSpeedChanged = {},
+            onShareMappedLimitChanged = {},
+            onShareMusicChanged = {},
+            onEnableSpeed = {},
+            onLocationSettings = {},
+            onAppSettings = {},
+            onEnableMusic = {},
+        )
     }
 }
