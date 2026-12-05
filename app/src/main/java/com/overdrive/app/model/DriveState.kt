@@ -16,6 +16,8 @@ data class DriveState(
     val shareSpeed: Boolean = true,
     val shareMappedLimit: Boolean = false,
     val shareMusic: Boolean = true,
+    val shareToDiscord: Boolean = false,
+    val startedAtEpochSeconds: Long? = null,
 ) {
     val isActive: Boolean get() = mode != null
     val speedKmh: Int?
@@ -39,11 +41,24 @@ data class DriveState(
     val presenceSpeedKmh: Int? get() = speedKmh?.takeIf { shareSpeed }
     val presenceMappedLimitKmh: Int? get() = mappedLimitKmh?.takeIf { shareMappedLimit }
     val presenceTrack: MusicStatus.Playing? get() = track?.takeIf { shareMusic }
+    internal val discordPublishStartEpochSeconds: Long?
+        get() = startedAtEpochSeconds?.takeIf { mode == DriveMode.Live && shareToDiscord }
 
-    fun start(mode: DriveMode, nowMillis: Long): DriveState =
-        if (isActive) this else copy(mode = mode, startedAtMillis = nowMillis, elapsedSeconds = 0)
+    fun start(mode: DriveMode, nowMillis: Long, nowEpochSeconds: Long? = null): DriveState =
+        if (isActive) this else copy(
+            mode = mode,
+            startedAtMillis = nowMillis,
+            elapsedSeconds = 0,
+            startedAtEpochSeconds = nowEpochSeconds,
+        )
 
-    fun stop(): DriveState = clearLiveInputs().copy(mode = null, startedAtMillis = null, elapsedSeconds = 0)
+    fun stop(): DriveState = clearLiveInputs().copy(
+        mode = null,
+        startedAtMillis = null,
+        elapsedSeconds = 0,
+        shareToDiscord = false,
+        startedAtEpochSeconds = null,
+    )
 
     fun clearLiveInputs(): DriveState = copy(gps = SpeedUpdate.WaitingForFix, music = MusicStatus.Unavailable)
 

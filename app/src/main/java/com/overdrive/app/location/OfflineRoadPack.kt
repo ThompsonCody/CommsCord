@@ -1,10 +1,14 @@
 package com.overdrive.app.location
 
 import java.io.InputStream
+import java.io.Reader
 import java.util.zip.GZIPInputStream
 
 internal fun readRoadPack(input: InputStream): RoadIndex =
-    GZIPInputStream(input).bufferedReader().useLines { lines ->
+    readRoadPack(GZIPInputStream(input).bufferedReader())
+
+internal fun readRoadPack(input: Reader): RoadIndex =
+    input.buffered().useLines { lines ->
         val rows = lines.filter { it.isNotBlank() && !it.startsWith('#') }.iterator()
         require(rows.hasNext()) { "Empty road pack" }
         val header = rows.next().split('\t')

@@ -6,9 +6,9 @@ An Android-first experiment in sharing real-world driving activity through Disco
 
 Start and end a manual session. With precise location enabled, the app reads speed from Android GPS. If the reading disappears or becomes unreliable, the activity preview falls back to **On the road**. Optional notification access lets the app read the title and artist from an active Android media session. You can also try a demo with sample data and no permissions.
 
-In **Offline maps**, search for a city worldwide or enter decimal latitude and longitude. Download the areas you need before driving. Each pack covers a roughly 20 × 20 km area, can be refreshed or removed, and works without a connection after downloading. CommsCord shows the mapped speed limit when two GPS readings agree on a confident road match. GPS speed still works where mapped limits are missing. **Mapped speed limit** is an opt-in field on the activity card.
+During a live drive, CommsCord automatically requests nearby road data and shows the mapped speed limit when two GPS readings agree on a confident road match. GPS speed still works where mapped limits are missing. **Mapped speed limit** is an opt-in field on the Discord card. **Offline maps** can save an area for use without a connection.
 
-The card is an in-app preview. During a live session, **Copy Discord status text** copies a snapshot that you can paste into Discord's custom status. Automatic Rich Presence requires a registered Discord application with official SDK access. The alpha accesses GPS and media while the drive screen is active and stores no drive history. The current session and choices survive rotation. Downloaded maps persist after an app restart.
+With Discord configured, turn on **Share this drive on Discord** and start a drive to publish from the signed-in Discord Android app on the same phone. Speed, mapped limit, and song sharing are separate choices. Android keeps an explicitly started drive running with a foreground service, which can continue accessing GPS and media when you switch apps. Use **End drive** in the app or its ongoing notification to end it and request a Discord clear. The app stores no drive history.
 
 Read the [alpha walkthrough](outputs/alpha-guide.md) and [Discord integration checkpoint](outputs/discord-alpha-checkpoint.md).
 
@@ -20,6 +20,8 @@ Read the [alpha walkthrough](outputs/alpha-guide.md) and [Discord integration ch
 4. Connect an Android 8.0+ device with USB debugging enabled, select it and run the `app` configuration. The Galaxy S21 is the intended first test device.
 
 The machine-specific SDK location lives in ignored `local.properties`. If the project moves to another machine, Android Studio can recreate that file. The current application ID `com.overdrive.app` is a development identifier; choose an identifier you control before public distribution.
+
+To build with live Discord sharing, place the standalone Android `discord_partner_sdk.aar` and a text file named `application-id.txt` containing the Discord Application ID in `work/discord-sdk/`. Install NDK **28.2.13676358** and CMake **3.22.1** through Android Studio’s SDK Manager, then sync Gradle. Normal builds without the local ID use the preview. See the [Discord checkpoint](outputs/discord-alpha-checkpoint.md) for setup and a phone test.
 
 ## Command-line checks (PowerShell)
 
@@ -38,9 +40,11 @@ Gradle's wrapper and distribution are pinned; the distribution checksum is in `g
 | --- | --- |
 | `app/build.gradle.kts` | Android configuration, app version and dependencies |
 | `app/src/main/AndroidManifest.xml` | App entry point and platform declarations |
-| `MainActivity.kt` | Hosts Compose and connects the ViewModel to the screen |
+| `MainActivity.kt` | Hosts Compose and requests permissions to start a drive |
 | `model/DriveState.kt` | Immutable session state, activity card fields and duration rules |
-| `ui/DriveViewModel.kt` | Handles actions and produces observable screen state |
+| `drive/DriveSession.kt` and `drive/DriveService.kt` | Own the drive state, foreground service, and notification |
+| `discord/` | Handles Discord activity publishing and its session state |
+| `app/src/main/cpp/` | Connects the Android app to the Discord Social SDK |
 | `location/AndroidSpeedSource.kt` | Converts fresh GPS readings into speed and removes the listener when collection stops |
 | `location/RoadIndex.kt` and `location/RoadLimitMatcher.kt` | Match GPS fixes to nearby roads and publish a limit only after two readings agree |
 | `media/AndroidMusicSource.kt` | Reads title and artist from the active media session, if access was granted |
@@ -51,13 +55,13 @@ Gradle's wrapper and distribution are pinned; the distribution checksum is in `g
 
 Kotlin source paths are relative to `app/src/main/java/com/overdrive/app/` in the table.
 
-## Offline road data
+## Road data
 
-Place search uses a bundled [GeoNames catalogue](app/src/main/assets/places/NOTICE.txt). When you tap **Download**, the app sends the bounds of the area you selected to a public OpenStreetMap Overpass provider. The VK Maps endpoint is the first provider in the alpha, with FOSSGIS and Private.coffee as fallbacks. Service availability and speed-limit coverage vary. Live GPS fixes stay on the device. © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), road data available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+During a drive the app sends rounded nearby area bounds to an OpenStreetMap Overpass provider and matches individual GPS fixes on the phone. The VK Maps endpoint is the first provider, with Private.coffee as the live fallback. When you tap **Download** in Offline maps, the app sends the bounds of the area you select. Place search uses a bundled [GeoNames catalogue](app/src/main/assets/places/NOTICE.txt). Service availability and speed-limit coverage vary. © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), road data available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 
 ## Next checkpoint
 
-Validate official Discord Social SDK access, non-game use and Android integration, then publish / update / clear one sample activity. Verify from another account. Separately check background behavior and whether Discord records this presence in activity history or gaming-hour totals; none of those outcomes is promised by the mockup.
+Verify publishing, updating, and clearing on the S21 from a second Discord account. Check whether Discord records the presence in its activity history or playtime separately.
 
 ## Reference material
 

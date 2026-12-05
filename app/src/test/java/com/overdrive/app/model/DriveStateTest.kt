@@ -66,6 +66,19 @@ class DriveStateTest {
     }
 
     @Test
+    fun discordPublishingRequiresOptInAndARealDrive() {
+        val startedAt = 1_800_000_000L
+        val live = DriveState().start(DriveMode.Live, 1_000, startedAt)
+        assertNull(live.discordPublishStartEpochSeconds)
+
+        val optedIn = live.copy(shareToDiscord = true)
+        assertEquals(startedAt, optedIn.discordPublishStartEpochSeconds)
+        assertNull(optedIn.copy(mode = DriveMode.Demo).discordPublishStartEpochSeconds)
+        assertFalse(optedIn.stop().shareToDiscord)
+        assertNull(optedIn.stop().discordPublishStartEpochSeconds)
+    }
+
+    @Test
     fun durationFormatsHoursAndClampsInvalidInput() {
         assertEquals("00:00:00", formatDuration(-1))
         assertEquals("00:24:18", formatDuration(1_458))

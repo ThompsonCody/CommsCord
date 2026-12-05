@@ -3,6 +3,8 @@ package com.overdrive.app.maps
 import android.util.JsonReader
 import android.util.JsonToken
 import android.util.Log
+import com.overdrive.app.location.RoadIndex
+import com.overdrive.app.location.readRoadPack
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -70,17 +72,29 @@ internal suspend fun downloadRoadPack(place: MapPlace): DownloadedRoadPack = wit
     throw MapDownloadFailure(MapDownloadError.AreaTooDense)
 }
 
+/** Fetch a small, rounded area once, then match fixes locally until the drive leaves it. */
+internal suspend fun fetchLiveRoadIndex(bounds: DownloadBounds): RoadIndex = withContext(Dispatchers.IO) {
+    val pack = try {
+        fetchPack(OVERPASS_ENDPOINTS.first(), bounds, LIVE_SPAN_KM, { ensureActive() }, live = true)
+    } catch (error: MapDownloadFailure) {
+        if (error.reason == MapDownloadError.NoMappedLimits) throw error
+        fetchPack(OVERPASS_ENDPOINTS.last(), bounds, LIVE_SPAN_KM, { ensureActive() }, live = true)
+    }
+    readRoadPack("commscord-roads-v1\t${pack.bounds.header}\n${pack.rows}".reader())
+}
 private suspend fun fetchPack(
     endpoint: String,
     bounds: DownloadBounds,
     spanKm: Int,
     checkActive: () -> Unit,
+    live: Boolean = false,
 ): DownloadedRoadPack = suspendCancellableCoroutine { continuation ->
-    val query = "[out:json][timeout:25];way[highway~\"$DRIVABLE_ROADS\"](${bounds.query});out geom;"
-    val encodedQuery = URLEncoder.encode(query, Charsets.UTF_8.name())
+    val timeout = if (live) 12 else 25
+    val query = "[out:json][timeout:$timeout];way[highway~\"$DRIVABLE_ROADS\"](${bounds.query});out geom;"
+    val encodedQuery = URLEncoder.encode(query, Charsets.UTF_8.name()).replace("+", "%20")
     val connection = URL("$endpoint?data=$encodedQuery").openConnection() as HttpURLConnection
-    connection.connectTimeout = 8_000
-    connection.readTimeout = 30_000
+    connection.connectTimeout = if (live) 5_000 else 8_000
+    connection.readTimeout = if (live) 18_000 else 30_000
     connection.instanceFollowRedirects = false
     connection.setRequestProperty("Accept", "application/json")
     connection.setRequestProperty("User-Agent", "CommsCord-Alpha/0.3 (https://github.com/ThompsonCody/CommsCord)")
@@ -340,6 +354,7 @@ private class BoundedInputStream(input: InputStream) : FilterInputStream(input) 
 }
 
 private const val DEFAULT_SPAN_KM = 20
+internal const val LIVE_SPAN_KM = 4
 private const val LOG_TAG = "CommsCordMaps"
 private const val DENSE_CITY_SPAN_KM = 8
 private const val MAX_RESPONSE_BYTES = 18L * 1024 * 1024

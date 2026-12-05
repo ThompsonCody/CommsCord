@@ -11,8 +11,10 @@ import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
 import com.overdrive.app.maps.AndroidRoadMaps
+import com.overdrive.app.maps.LiveRoadLookup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -30,7 +32,7 @@ sealed interface SpeedUpdate {
     data object LocationOff : SpeedUpdate
     data object PermissionRequired : SpeedUpdate
     data object Unavailable : SpeedUpdate
-    data class Reading(val kmh: Int, val mappedLimitKmh: Int? = null) : SpeedUpdate
+    data class Reading(val kmh: Int?, val mappedLimitKmh: Int? = null) : SpeedUpdate
 }
 
 class AndroidSpeedSource internal constructor(context: Context, private val roadMaps: AndroidRoadMaps) {
@@ -39,6 +41,11 @@ class AndroidSpeedSource internal constructor(context: Context, private val road
     // Collect only during a foreground drive session. Cancelling removes the GPS listener.
     @OptIn(ExperimentalCoroutinesApi::class)
     fun updates(): Flow<SpeedUpdate> = flow {
+        coroutineScope { emitAll(observeFixes(LiveRoadLookup(this))) }
+    }.flowOn(Dispatchers.Default).distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeFixes(liveRoads: LiveRoadLookup): Flow<SpeedUpdate> = flow {
         val matchers = mutableMapOf<RoadIndex, RoadLimitMatcher>()
         emitAll(gpsEvents().transformLatest { event ->
             when (event) {
@@ -48,7 +55,8 @@ class AndroidSpeedSource internal constructor(context: Context, private val road
                 }
                 is GpsEvent.Fix -> {
                     val limit = event.position?.let { position ->
-                        val indexes = roadMaps.roadIndexes(position.point)
+                        val indexes = liveRoads.indexFor(position.point)?.let(::listOf)
+                            ?: roadMaps.roadIndexes(position.point)
                         matchers.keys.retainAll(indexes.toSet())
                         indexes.map { index -> matchers.getOrPut(index) { RoadLimitMatcher(index) }.update(position) }
                             .distinct().singleOrNull()
@@ -65,7 +73,7 @@ class AndroidSpeedSource internal constructor(context: Context, private val road
                 }
             }
         })
-    }.flowOn(Dispatchers.Default).distinctUntilChanged()
+    }
 
     private fun gpsEvents(): Flow<GpsEvent> = callbackFlow {
         if (appContext.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
@@ -94,12 +102,15 @@ class AndroidSpeedSource internal constructor(context: Context, private val road
                         .takeIf { location.hasSpeedAccuracy() },
                     ageMillis = SystemClock.elapsedRealtime() - observedAtMillis,
                 )
-                val event = if (speed == null) {
+                val position = location.roadFix(observedAtMillis)?.takeIf {
+                    SystemClock.elapsedRealtime() - observedAtMillis in 0 until SPEED_FRESHNESS_MILLIS
+                }
+                val event = if (speed == null && position == null) {
                     GpsEvent.Status(SpeedUpdate.WaitingForFix)
                 } else {
                     GpsEvent.Fix(
                         kmh = speed,
-                        position = location.roadFix(observedAtMillis),
+                        position = position,
                         expiresAtMillis = observedAtMillis + SPEED_FRESHNESS_MILLIS,
                     )
                 }
@@ -156,7 +167,7 @@ class AndroidSpeedSource internal constructor(context: Context, private val road
 
     private sealed interface GpsEvent {
         data class Status(val update: SpeedUpdate) : GpsEvent
-        data class Fix(val kmh: Int, val position: RoadFix?, val expiresAtMillis: Long) : GpsEvent
+        data class Fix(val kmh: Int?, val position: RoadFix?, val expiresAtMillis: Long) : GpsEvent
     }
 
     private companion object {
