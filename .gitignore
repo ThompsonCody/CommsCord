@@ -11,6 +11,9 @@ local.properties
 *.keystore
 work/
 tools/road-pack/node_modules/
+tools/artwork-service/node_modules/
+tools/artwork-service/.env
+tools/artwork-service/data/
 outputs/*.apk
 outputs/*.aab
 outputs/*.zip
