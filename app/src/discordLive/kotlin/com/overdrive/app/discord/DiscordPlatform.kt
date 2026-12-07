@@ -25,8 +25,13 @@ internal object DiscordPlatform {
 private object LiveDiscordClient : DiscordPresenceClient {
     override fun runCallbacks() = NativeDiscordBridge.runCallbacks()
 
-    override fun update(details: String, state: String?, startedAtEpochSeconds: Long) =
-        NativeDiscordBridge.update(details, state, startedAtEpochSeconds)
+    override fun update(activity: DiscordActivity) = NativeDiscordBridge.update(
+        activity.name,
+        activity.details,
+        activity.track,
+        activity.artwork.discordImage,
+        requireNotNull(activity.startedAtEpochSeconds),
+    )
 
     override fun takeUpdateResult(): DiscordUpdateResult = when (NativeDiscordBridge.takeUpdateResult()) {
         1 -> DiscordUpdateResult.Accepted
@@ -44,7 +49,13 @@ internal object NativeDiscordBridge {
 
     @JvmStatic external fun initialize(applicationId: Long)
     @JvmStatic external fun runCallbacks()
-    @JvmStatic external fun update(details: String, state: String?, startedAtEpochSeconds: Long)
+    @JvmStatic external fun update(
+        name: String,
+        details: String,
+        state: String?,
+        artworkImage: String,
+        startedAtEpochSeconds: Long,
+    )
     @JvmStatic external fun takeUpdateResult(): Int
     @JvmStatic external fun clear()
 }

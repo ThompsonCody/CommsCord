@@ -12,6 +12,7 @@ import android.os.Looper
 import android.os.SystemClock
 import com.overdrive.app.maps.AndroidRoadMaps
 import com.overdrive.app.maps.LiveRoadLookup
+import com.overdrive.app.model.SceneRegionTracker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
@@ -32,7 +33,11 @@ sealed interface SpeedUpdate {
     data object LocationOff : SpeedUpdate
     data object PermissionRequired : SpeedUpdate
     data object Unavailable : SpeedUpdate
-    data class Reading(val kmh: Int?, val mappedLimitKmh: Int? = null) : SpeedUpdate
+    data class Reading(
+        val kmh: Int?,
+        val mappedLimitKmh: Int? = null,
+        val region: String? = null,
+    ) : SpeedUpdate
 }
 
 class AndroidSpeedSource internal constructor(context: Context, private val roadMaps: AndroidRoadMaps) {
@@ -40,14 +45,14 @@ class AndroidSpeedSource internal constructor(context: Context, private val road
 
     // Collect only during a foreground drive session. Cancelling removes the GPS listener.
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun updates(): Flow<SpeedUpdate> = flow {
-        coroutineScope { emitAll(observeFixes(LiveRoadLookup(this))) }
+    internal fun updates(lastRegion: String?): Flow<SpeedUpdate> = flow {
+        coroutineScope { emitAll(observeFixes(LiveRoadLookup(this), lastRegion)) }
     }.flowOn(Dispatchers.Default).distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun observeFixes(liveRoads: LiveRoadLookup): Flow<SpeedUpdate> = flow {
+    private fun observeFixes(liveRoads: LiveRoadLookup, lastRegion: String?): Flow<SpeedUpdate> = flow {
         val matchers = mutableMapOf<RoadIndex, RoadLimitMatcher>()
-        emitAll(gpsEvents().transformLatest { event ->
+        emitAll(gpsEvents(lastRegion).transformLatest { event ->
             when (event) {
                 is GpsEvent.Status -> {
                     matchers.clear()
@@ -65,7 +70,7 @@ class AndroidSpeedSource internal constructor(context: Context, private val road
 
                     val remainingMillis = event.expiresAtMillis - SystemClock.elapsedRealtime()
                     if (remainingMillis > 0) {
-                        emit(SpeedUpdate.Reading(event.kmh, limit))
+                        emit(SpeedUpdate.Reading(event.kmh, limit, event.region))
                         delay(remainingMillis)
                     }
                     matchers.clear()
@@ -75,7 +80,7 @@ class AndroidSpeedSource internal constructor(context: Context, private val road
         })
     }
 
-    private fun gpsEvents(): Flow<GpsEvent> = callbackFlow {
+    private fun gpsEvents(lastRegion: String?): Flow<GpsEvent> = callbackFlow {
         if (appContext.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
             PackageManager.PERMISSION_GRANTED
         ) {
@@ -91,25 +96,31 @@ class AndroidSpeedSource internal constructor(context: Context, private val road
             return@callbackFlow
         }
 
+        val regions = SceneRegionTracker(lastRegion)
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
-                // The fix stays inside this adapter. UI state receives speed and the mapped limit.
+                // The fix stays inside this adapter. UI state receives metrics and a coarse artwork choice.
                 val observedAtMillis = location.elapsedRealtimeNanos / 1_000_000
+                val ageMillis = SystemClock.elapsedRealtime() - observedAtMillis
                 val metersPerSecond = location.speed.takeIf { location.hasSpeed() }
                 val speed = usableSpeedKmh(
                     speedMetersPerSecond = metersPerSecond,
                     accuracyMetersPerSecond = location.speedAccuracyMetersPerSecond
                         .takeIf { location.hasSpeedAccuracy() },
-                    ageMillis = SystemClock.elapsedRealtime() - observedAtMillis,
+                    ageMillis = ageMillis,
                 )
                 val position = location.roadFix(observedAtMillis)?.takeIf {
-                    SystemClock.elapsedRealtime() - observedAtMillis in 0 until SPEED_FRESHNESS_MILLIS
+                    ageMillis in 0 until SPEED_FRESHNESS_MILLIS
                 }
-                val event = if (speed == null && position == null) {
+                val region = if (location.hasAccuracy() && location.accuracy in 0f..1_000f &&
+                    ageMillis in 0 until SPEED_FRESHNESS_MILLIS
+                ) regions.addFix(location.latitude, location.longitude, observedAtMillis) else null
+                val event = if (speed == null && position == null && region == null) {
                     GpsEvent.Status(SpeedUpdate.WaitingForFix)
                 } else {
                     GpsEvent.Fix(
                         kmh = speed,
+                        region = region,
                         position = position,
                         expiresAtMillis = observedAtMillis + SPEED_FRESHNESS_MILLIS,
                     )
@@ -122,6 +133,7 @@ class AndroidSpeedSource internal constructor(context: Context, private val road
             }
 
             override fun onProviderDisabled(provider: String) {
+                regions.reset()
                 trySend(GpsEvent.Status(SpeedUpdate.LocationOff))
             }
 
@@ -134,6 +146,7 @@ class AndroidSpeedSource internal constructor(context: Context, private val road
             val initialStatus = if (locationManager.isProviderEnabled(GPS_PROVIDER)) {
                 SpeedUpdate.WaitingForFix
             } else {
+                regions.reset()
                 SpeedUpdate.LocationOff
             }
             trySend(GpsEvent.Status(initialStatus))
@@ -167,7 +180,7 @@ class AndroidSpeedSource internal constructor(context: Context, private val road
 
     private sealed interface GpsEvent {
         data class Status(val update: SpeedUpdate) : GpsEvent
-        data class Fix(val kmh: Int?, val position: RoadFix?, val expiresAtMillis: Long) : GpsEvent
+        data class Fix(val kmh: Int?, val region: String?, val position: RoadFix?, val expiresAtMillis: Long) : GpsEvent
     }
 
     private companion object {

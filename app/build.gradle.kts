@@ -11,6 +11,8 @@ val discordId = providers.fileContents(discordIdFile).asText.orNull?.trim()?.let
     }
 }
 val discordEnabled = discordId != null && discordSdk.isFile
+val artworkOrigin = providers.gradleProperty("commscordArtworkOrigin").orNull.orEmpty().trim()
+require(artworkOrigin.matches(Regex("[a-zA-Z0-9:/.-]*"))) { "Set commscordArtworkOrigin to an HTTPS origin." }
 require(discordId == null || discordEnabled) {
     "Add discord_partner_sdk.aar to work/discord-sdk to use the configured Discord Application ID."
 }
@@ -23,8 +25,9 @@ android {
         applicationId = "com.overdrive.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 8
-        versionName = "0.3.0-alpha.5"
+        versionCode = 14
+        versionName = "0.3.0-alpha.11"
+        buildConfigField("String", "ARTWORK_ORIGIN", "\"$artworkOrigin\"")
         buildConfigField("long", "DISCORD_APPLICATION_ID", "${discordId ?: 0}L")
     }
 

@@ -66,16 +66,14 @@ class DriveStateTest {
     }
 
     @Test
-    fun discordPublishingRequiresOptInAndARealDrive() {
+    fun everyLiveDriveStartsDiscordPublishingUntilItEnds() {
         val startedAt = 1_800_000_000L
-        val live = DriveState().start(DriveMode.Live, 1_000, startedAt)
-        assertNull(live.discordPublishStartEpochSeconds)
-
-        val optedIn = live.copy(shareToDiscord = true)
-        assertEquals(startedAt, optedIn.discordPublishStartEpochSeconds)
-        assertNull(optedIn.copy(mode = DriveMode.Demo).discordPublishStartEpochSeconds)
-        assertFalse(optedIn.stop().shareToDiscord)
-        assertNull(optedIn.stop().discordPublishStartEpochSeconds)
+        val initial = DriveState(shareSpeed = false, shareMappedLimit = false, shareMusic = false)
+        val live = initial.start(DriveMode.Live, 1_000, startedAt)
+        assertNull(initial.discordPublishStartEpochSeconds)
+        assertEquals(startedAt, live.discordPublishStartEpochSeconds)
+        assertNull(initial.start(DriveMode.Demo, 1_000, startedAt).discordPublishStartEpochSeconds)
+        assertNull(live.stop().discordPublishStartEpochSeconds)
     }
 
     @Test

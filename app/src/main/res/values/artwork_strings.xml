@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="artwork_tab">Artwork</string>
+    <string name="artwork_picker_detail">Choose the image for your activity card.</string>
+    <string name="artwork_commscord_icon">CommsCord icon</string>
+    <string name="artwork_road_scene">Road scene</string>
+    <string name="artwork_my_car">My car</string>
+    <string name="artwork_back">Back to Artwork</string>
+    <string name="artwork_choose">Use this artwork</string>
+    <string name="artwork_in_use">In use</string>
+    <string name="artwork_check" translatable="false">✓</string>
+    <string name="artwork_add" translatable="false">＋</string>
+    <string name="artwork_icon_detail">Use the CommsCord logo.</string>
+    <string name="artwork_road_detail">Use an automatic road scene for your drive.</string>
+    <string name="artwork_car_detail">Use a photo of your car.</string>
+    <string name="artwork_auto_title">Automatic road scene</string>
+    <string name="artwork_auto_detail">Drivers in the same region share one scene. CommsCord sends only your broad region and updates the artwork after it confirms you’ve entered a new one.</string>
+    <string name="artwork_regional_waiting">The scene appears when your drive has a location fix.</string>
+    <string name="artwork_regional_loading">Preparing your regional scene… Your card uses the CommsCord icon for now.</string>
+    <string name="artwork_regional_unavailable">The regional scene is unavailable. Your card uses the CommsCord icon.</string>
+    <string name="artwork_regional_unconfigured">Regional artwork is unavailable in this build. Your card uses the CommsCord icon.</string>
+    <string name="artwork_use_auto">Use automatic scene</string>
+    <string name="artwork_custom_title">Custom image</string>
+    <string name="artwork_use_saved">Use saved image</string>
+    <string name="artwork_car_import_detail">CommsCord removes embedded location and other metadata from its copy.</string>
+    <string name="artwork_choose_photo">Choose photo</string>
+    <string name="artwork_saved_car">Saved car artwork</string>
+    <string name="artwork_style_original">Original</string>
+    <string name="artwork_style_cinematic">Cinematic</string>
+    <string name="artwork_style_illustration">Illustration</string>
+    <string name="artwork_style_pixel">Pixel art</string>
+    <string name="artwork_publish_title">Use this image on Discord?</string>
+    <string name="artwork_publish_detail">Your artwork will have a link so Discord can display it. Anyone with the link can view the image.</string>
+    <string name="artwork_publish">Publish and use</string>
+    <string name="artwork_importing">Preparing photo…</string>
+    <string name="artwork_generating">Generating a preview…</string>
+    <string name="artwork_styling">Applying the style…</string>
+    <string name="artwork_publishing">Publishing artwork…</string>
+    <string name="artwork_build_unavailable">Custom artwork is unavailable in this build.</string>
+    <string name="artwork_error_daily">Today’s free artwork limit has been reached. Try again after midnight UTC.</string>
+    <string name="artwork_error_input">The service couldn’t use this image.</string>
+    <string name="artwork_error_safety">The service couldn’t approve this artwork. Try a different photo.</string>
+    <string name="artwork_error_busy">The artwork service is busy. Try again in a moment.</string>
+    <string name="artwork_error_unavailable">The artwork service didn’t finish. Try again.</string>
+    <string name="artwork_error_photo">This photo couldn’t be opened. Choose another image.</string>
+</resources>

@@ -1,12 +1,17 @@
 package com.overdrive.app.drive
 
 import android.os.SystemClock
+import com.overdrive.app.artwork.ArtworkClient
+import com.overdrive.app.artwork.ArtworkStore
+import com.overdrive.app.artwork.observeRegionalScenes
 import com.overdrive.app.discord.DiscordPresence
 import com.overdrive.app.discord.DiscordPresenceStatus
 import com.overdrive.app.location.AndroidSpeedSource
 import com.overdrive.app.media.AndroidMusicSource
+import com.overdrive.app.model.ArtworkImageRef
 import com.overdrive.app.model.DriveMode
 import com.overdrive.app.model.DriveState
+import com.overdrive.app.model.PresenceArtwork
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -24,11 +29,14 @@ internal class DriveSession(
     private val speedSource: AndroidSpeedSource,
     private val musicSource: AndroidMusicSource,
     private val discordPresence: DiscordPresence,
+    private val artworkStore: ArtworkStore,
     private val scope: CoroutineScope,
 ) {
     private val mutableState = MutableStateFlow(
-        if (discordPresence.status.value == DiscordPresenceStatus.Unavailable) DriveState()
-        else DriveState(shareSpeed = false, shareMusic = false),
+        artworkStore.restore().let { initial ->
+            if (discordPresence.status.value == DiscordPresenceStatus.Unavailable) initial
+            else initial.copy(shareSpeed = false, shareMusic = false)
+        },
     )
     val state = mutableState.asStateFlow()
     internal val discordStatus = discordPresence.status
@@ -51,6 +59,10 @@ internal class DriveSession(
     suspend fun observeActiveDrive() = coroutineScope {
         mutableState.update { it.clearLiveInputs() }
         launch { observeDriveInputs() }
+        artworkStore.server?.let { server ->
+            val client = ArtworkClient(server)
+            launch { observeRegionalScenes(mutableState, artworkStore.regionalCache, client::regionalScene) }
+        }
         discordPresence.publishDuringDrive(state)
     }
 
@@ -64,8 +76,8 @@ internal class DriveSession(
                     coroutineScope {
                         launch {
                             locationPermissionRevision.collectLatest {
-                                speedSource.updates().collect { update ->
-                                    mutableState.update { if (it.startedAtMillis == session) it.copy(gps = update) else it }
+                                speedSource.updates(state.value.region).collect { update ->
+                                    mutableState.update { if (it.startedAtMillis == session) it.withSpeedUpdate(update) else it }
                                 }
                             }
                         }
@@ -107,7 +119,28 @@ internal class DriveSession(
         mutableState.update { it.copy(shareMusic = share) }
     }
 
-    fun setShareToDiscord(share: Boolean) {
-        mutableState.update { it.copy(shareToDiscord = share) }
+    fun chooseArtwork(artwork: PresenceArtwork, automaticRoad: Boolean = false) {
+        val current = state.value
+        if (artwork == PresenceArtwork.MyCar && current.carArtwork == null) return
+        selectArtwork(current.copy(
+            artwork = artwork,
+            useRegionalRoad = if (artwork == PresenceArtwork.RoadScene) automaticRoad else current.useRegionalRoad,
+        ))
+    }
+
+    fun chooseHostedArtwork(artwork: PresenceArtwork, image: ArtworkImageRef) {
+        val current = state.value
+        val selected = when (artwork) {
+            PresenceArtwork.CommsCord -> return
+            PresenceArtwork.RoadScene -> current.copy(artwork = artwork, generatedRoadArtwork = image, useRegionalRoad = false)
+            PresenceArtwork.MyCar -> current.copy(artwork = artwork, carArtwork = image)
+        }
+        selectArtwork(selected)
+    }
+
+    private fun selectArtwork(selected: DriveState) {
+        if (selected == state.value) return
+        artworkStore.saveSelection(selected)
+        mutableState.value = selected
     }
 }

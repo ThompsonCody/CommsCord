@@ -1,12 +1,14 @@
 package com.overdrive.app.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -14,24 +16,27 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -40,14 +45,15 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.overdrive.app.R
 import com.overdrive.app.discord.DiscordPresenceStatus
-import com.overdrive.app.discord.discordDriveDetails
 import com.overdrive.app.discord.discordTrack
+import com.overdrive.app.discord.formatDiscordActivity
 import com.overdrive.app.location.SpeedUpdate
 import com.overdrive.app.media.MusicStatus
 import com.overdrive.app.model.DriveMode
@@ -59,96 +65,77 @@ import kotlin.math.roundToInt
 internal fun DriveScreen(
     state: DriveState,
     discordStatus: DiscordPresenceStatus,
-    onOpenMaps: () -> Unit,
-    onStart: () -> Unit,
     onDemo: () -> Unit,
-    onStop: () -> Unit,
     onSpeedChanged: (Int) -> Unit,
     onShareSpeedChanged: (Boolean) -> Unit,
     onShareMappedLimitChanged: (Boolean) -> Unit,
     onShareMusicChanged: (Boolean) -> Unit,
-    onShareToDiscordChanged: (Boolean) -> Unit,
     onEnableSpeed: () -> Unit,
     onLocationSettings: () -> Unit,
     onAppSettings: () -> Unit,
     onEnableMusic: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Scaffold(
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.background) {
-                Column(
-                    modifier = Modifier.navigationBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Button(
-                        onClick = if (state.isActive) onStop else onStart,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                    ) {
-                        val label = when (state.mode) {
-                            DriveMode.Live -> R.string.end_session
-                            DriveMode.Demo -> R.string.end_demo
-                            null -> R.string.start_session
-                        }
-                        Text(stringResource(label), modifier = Modifier.padding(vertical = 8.dp))
-                    }
-                    if (!state.isActive) {
-                        TextButton(onClick = onDemo) { Text(stringResource(R.string.try_demo)) }
-                    }
-                }
-            }
-        },
-    ) { insets ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(insets)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp),
+    Column(
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        CommsCordSectionLabel(R.string.live_tab)
+        PresenceStatus(state.mode, discordStatus)
+        CommsCordSectionLabel(R.string.preview_heading)
+        DiscordPreview(state)
+        CommsCordSectionLabel(R.string.activity_fields)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            border = BorderStroke(1.dp, CommsCordLine),
+            shape = CommsCordCutCorners,
+            color = MaterialTheme.colorScheme.surface,
         ) {
-            Text(
-                stringResource(R.string.brand),
-                color = CommsCordLime,
-                fontWeight = FontWeight.Black,
-                fontSize = 21.sp,
-            )
-            val title = when (state.mode) {
-                DriveMode.Live -> R.string.active_title
-                DriveMode.Demo -> R.string.demo_title
-                null -> R.string.ready_title
+            Column {
+                SharingOption(R.string.share_speed, state.shareSpeed, onShareSpeedChanged)
+                HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+                SharingOption(R.string.share_mapped_limit, state.shareMappedLimit, onShareMappedLimitChanged)
+                HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+                SharingOption(R.string.share_music, state.shareMusic, onShareMusicChanged)
             }
-            Text(
-                stringResource(title),
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            if (state.isActive) {
-                DriveMetrics(state, onSpeedChanged, onEnableSpeed, onLocationSettings, onAppSettings)
-                PresenceSection(state, discordStatus)
-            } else {
-                TextButton(onClick = onOpenMaps) { Text(stringResource(R.string.offline_maps)) }
-                SupportingText(R.string.maps_ready_hint)
-            }
-            if (state.isActive) {
-                if (state.mode == DriveMode.Live) {
-                    MusicSection(state.music, onEnableMusic)
-                }
-            }
-            if (state.mode != DriveMode.Demo && discordStatus != DiscordPresenceStatus.Unavailable) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SharingOption(R.string.share_to_discord, state.shareToDiscord, onShareToDiscordChanged)
-                    if (!state.isActive) SupportingText(R.string.discord_share_hint)
-                }
-            }
-            if (state.isActive || state.shareToDiscord) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SectionTitle(R.string.activity_fields)
-                    SharingOption(R.string.share_speed, state.shareSpeed, onShareSpeedChanged)
-                    HorizontalDivider()
-                    SharingOption(R.string.share_mapped_limit, state.shareMappedLimit, onShareMappedLimitChanged)
-                    HorizontalDivider()
-                    SharingOption(R.string.share_music, state.shareMusic, onShareMusicChanged)
-                }
-            }
+        }
+        if (state.isActive) {
+            CommsCordSectionLabel(R.string.device_readings)
+            DriveMetrics(state, onSpeedChanged, onEnableSpeed, onLocationSettings, onAppSettings)
+            if (state.mode == DriveMode.Live) MusicSection(state.music, onEnableMusic)
+        } else {
+            TextButton(onClick = onDemo) { Text(stringResource(R.string.try_demo)) }
+        }
+    }
+}
+
+@Composable
+internal fun DriveAction(
+    mode: DriveMode?,
+    discordStatus: DiscordPresenceStatus,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val buttonSize = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    if (mode == null) {
+        Button(onClick = onStart, modifier = buttonSize, shape = CommsCordCutCorners) {
+            val label = if (discordStatus == DiscordPresenceStatus.Unavailable) R.string.start_session else R.string.start_discord_session
+            Text(stringResource(label), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+        }
+    } else {
+        OutlinedButton(
+            onClick = onStop,
+            modifier = buttonSize,
+            shape = CommsCordCutCorners,
+            border = BorderStroke(1.dp, CommsCordAmber),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = CommsCordAmber,
+            ),
+        ) {
+            val label = if (mode == DriveMode.Demo) R.string.end_demo else R.string.end_session
+            Text(stringResource(label), fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -161,7 +148,7 @@ private fun DriveMetrics(
     onLocationSettings: () -> Unit,
     onAppSettings: () -> Unit,
 ) {
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+    Surface(shape = CommsCordCutCorners, color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -240,52 +227,79 @@ private fun RoadMapAttribution() {
 }
 
 @Composable
-private fun PresenceSection(state: DriveState, discordStatus: DiscordPresenceStatus) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val live = state.mode == DriveMode.Live
-        val canShare = discordStatus != DiscordPresenceStatus.Unavailable
-        SectionTitle(if (live && canShare && state.shareToDiscord) R.string.discord_activity else R.string.preview_heading)
-        if (live) {
-            val statusLabel = when {
-                !canShare -> R.string.discord_not_connected
-                !state.shareToDiscord -> R.string.discord_share_off
-                discordStatus == DiscordPresenceStatus.Accepted -> R.string.discord_accepted
-                discordStatus == DiscordPresenceStatus.Failed -> R.string.discord_failed
-                else -> R.string.discord_sending
+private fun PresenceStatus(mode: DriveMode?, status: DiscordPresenceStatus) {
+    val (title, detail) = when {
+        mode == DriveMode.Demo -> R.string.discord_preview_only to R.string.discord_demo_detail
+        status == DiscordPresenceStatus.Unavailable -> R.string.discord_preview_only to R.string.discord_not_connected
+        mode == null -> R.string.discord_idle to R.string.discord_idle_detail
+        status == DiscordPresenceStatus.Sending -> R.string.discord_sending to null
+        status == DiscordPresenceStatus.Accepted -> R.string.discord_update_accepted to R.string.discord_accepted
+        status == DiscordPresenceStatus.Failed -> R.string.discord_update_failed to R.string.discord_failed
+        else -> R.string.discord_waiting to null
+    }
+    val accent = when (title) {
+        R.string.discord_sending, R.string.discord_update_accepted -> CommsCordAmber
+        R.string.discord_update_failed -> MaterialTheme.colorScheme.error
+        else -> CommsCordCobalt
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = CommsCordCutCorners,
+        border = BorderStroke(1.dp, accent),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(Modifier.padding(top = 6.dp).size(8.dp).clip(RoundedCornerShape(2.dp)).background(accent))
+            Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
+                Text(
+                    stringResource(title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    color = accent,
+                )
+                if (detail != null) SupportingText(detail)
             }
-            SupportingText(statusLabel)
         }
-        if (state.isActive) {
-            val details = LocalContext.current.resources.discordDriveDetails(state.presenceSpeedKmh, state.presenceMappedLimitKmh)
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF25262E)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
+    }
+}
+
+@Composable
+private fun DiscordPreview(state: DriveState) {
+    val activity = LocalContext.current.resources.formatDiscordActivity(state)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = CommsCordCutCorners,
+        border = BorderStroke(1.dp, CommsCordLine),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Surface(
+                modifier = Modifier.size(62.dp),
+                border = BorderStroke(1.dp, CommsCordLine),
+                color = Color.Transparent,
             ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Surface(color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(12.dp)) {
-                        Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-                            Text("//", color = CommsCordLime, fontWeight = FontWeight.Black, fontSize = 24.sp)
-                        }
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        SupportingText(R.string.playing)
-                        Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold)
-                        Text(
-                            details,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        state.presenceTrack?.let { TrackText(it) }
-                        Text(
-                            stringResource(R.string.elapsed, formatDuration(state.elapsedSeconds)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                ArtworkImage(activity.artwork, Modifier.fillMaxSize(), stringResource(activity.artwork.label))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(activity.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(activity.details, style = MaterialTheme.typography.bodyMedium)
+                activity.track?.let { track ->
+                    Text(track, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+                activity.elapsedLabel?.let { elapsed ->
+                    Text(
+                        elapsed,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -320,12 +334,21 @@ private fun SharingOption(label: Int, checked: Boolean, onCheckedChange: (Boolea
     Row(
         modifier = Modifier.fillMaxWidth()
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(vertical = 4.dp),
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(label), modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null)
+        Text(stringResource(label), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = CommsCordAmber,
+                checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
+                uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+            ),
+        )
     }
 }
 
@@ -350,15 +373,11 @@ private fun DriveScreenPreview() {
         DriveScreen(
             state = DriveState(shareMappedLimit = true).start(DriveMode.Demo, 0),
             discordStatus = DiscordPresenceStatus.Unavailable,
-            onOpenMaps = {},
-            onStart = {},
             onDemo = {},
-            onStop = {},
             onSpeedChanged = {},
             onShareSpeedChanged = {},
             onShareMappedLimitChanged = {},
             onShareMusicChanged = {},
-            onShareToDiscordChanged = {},
             onEnableSpeed = {},
             onLocationSettings = {},
             onAppSettings = {},

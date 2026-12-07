@@ -1,7 +1,6 @@
 #include <android/log.h>
 #include <jni.h>
 
-#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -14,12 +13,9 @@
 namespace {
 
 constexpr auto kLogTag = "OverdriveDiscord";
-constexpr auto kActivityName = "CommsCord";
-constexpr auto kActivityIcon = "commscord";
 constexpr jint kNoResult = 0;
 constexpr jint kUpdateAccepted = 1;
 constexpr jint kUpdateRejected = 2;
-constexpr jsize kPresenceTextLimit = 128;
 
 // JNI calls and the SDK callback pump are confined to the main thread by Kotlin.
 std::unique_ptr<discordpp::Client> client;
@@ -48,21 +44,12 @@ std::optional<std::string> toUtf8(JNIEnv* env, jstring value) {
     auto bytes = static_cast<jbyteArray>(env->CallObjectMethod(value, getBytes, charset));
     if (env->ExceptionCheck() || bytes == nullptr) return std::nullopt;
 
-    // Read one byte beyond the RPC text budget so we can detect a split code point.
-    const jsize length = std::min(env->GetArrayLength(bytes), kPresenceTextLimit + 1);
+    const jsize length = env->GetArrayLength(bytes);
     std::string result(static_cast<std::size_t>(length), '\0');
     if (length > 0) {
         env->GetByteArrayRegion(bytes, 0, length, reinterpret_cast<jbyte*>(result.data()));
     }
     if (env->ExceptionCheck()) return std::nullopt;
-
-    if (length > kPresenceTextLimit) {
-        std::size_t end = kPresenceTextLimit;
-        while (end > 0 && (static_cast<unsigned char>(result[end]) & 0xC0) == 0x80) {
-            --end;
-        }
-        result.resize(end);
-    }
 
     return result;
 }
@@ -96,21 +83,27 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_overdrive_app_discord_NativeDiscordBridge_update(
     JNIEnv* env,
     jclass,
+    jstring name,
     jstring details,
     jstring state,
+    jstring artworkImage,
     jlong startedAtEpochSeconds
 ) {
     if (!client) {
         throwJava(env, "java/lang/IllegalStateException", "Initialize Discord before updating presence");
         return;
     }
-    if (details == nullptr || startedAtEpochSeconds <= 0) {
-        throwJava(env, "java/lang/IllegalArgumentException", "Presence requires details and a start time");
+    if (name == nullptr || details == nullptr || artworkImage == nullptr || startedAtEpochSeconds <= 0) {
+        throwJava(env, "java/lang/IllegalArgumentException", "Presence requires a name, details, artwork, and a start time");
         return;
     }
 
+    auto nameUtf8 = toUtf8(env, name);
+    if (!nameUtf8) return;
     auto detailsUtf8 = toUtf8(env, details);
     if (!detailsUtf8) return;
+    auto artworkUtf8 = toUtf8(env, artworkImage);
+    if (!artworkUtf8) return;
     if (detailsUtf8->empty()) {
         throwJava(env, "java/lang/IllegalArgumentException", "Presence details cannot be empty");
         return;
@@ -125,13 +118,13 @@ Java_com_overdrive_app_discord_NativeDiscordBridge_update(
 
     discordpp::Activity activity;
     activity.SetType(discordpp::ActivityTypes::Playing);
-    activity.SetName(kActivityName);
+    activity.SetName(*nameUtf8);
     activity.SetDetails(std::move(detailsUtf8));
     activity.SetState(std::move(stateUtf8));
 
     discordpp::ActivityAssets assets;
-    assets.SetLargeImage(kActivityIcon);
-    assets.SetLargeText(kActivityName);
+    assets.SetLargeImage(std::move(artworkUtf8));
+    assets.SetLargeText(std::move(nameUtf8));
     activity.SetAssets(std::move(assets));
 
     discordpp::ActivityTimestamps timestamps;

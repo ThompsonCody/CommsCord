@@ -30,10 +30,15 @@ import com.overdrive.app.discord.DiscordPlatform
 import com.overdrive.app.drive.DriveService
 import com.overdrive.app.maps.PlaceSearch
 import com.overdrive.app.model.DriveMode
-import com.overdrive.app.ui.DriveScreen
+import com.overdrive.app.ui.ArtworkScreen
+import com.overdrive.app.ui.CommsCordShell
+import com.overdrive.app.ui.CommsCordTab
 import com.overdrive.app.ui.CommsCordTheme
+import com.overdrive.app.ui.DriveAction
+import com.overdrive.app.ui.DriveScreen
 import com.overdrive.app.ui.OfflineMapsScreen
 import com.overdrive.app.ui.OfflineMapsViewModel
+import com.overdrive.app.ui.SettingsScreen
 
 // Android creates this entry point. Compose owns the UI inside setContent.
 class MainActivity : ComponentActivity() {
@@ -65,35 +70,51 @@ class MainActivity : ComponentActivity() {
             CommsCordTheme {
                 val state by drive.state.collectAsStateWithLifecycle()
                 val discordStatus by drive.discordStatus.collectAsStateWithLifecycle()
-                val maps by offlineMapsViewModel.state.collectAsStateWithLifecycle()
+                var tab by rememberSaveable { mutableStateOf(CommsCordTab.Live) }
                 var showMaps by rememberSaveable { mutableStateOf(false) }
-                BackHandler(enabled = showMaps) { showMaps = false }
+                BackHandler(enabled = showMaps || tab != CommsCordTab.Live) {
+                    if (showMaps) showMaps = false else tab = CommsCordTab.Live
+                }
                 if (showMaps) {
                     OfflineMapsScreen(offlineMapsViewModel, onBack = { showMaps = false })
                 } else {
-                    DriveScreen(
-                        state = state,
-                        discordStatus = discordStatus,
-                        onOpenMaps = { showMaps = true },
-                        onStart = ::startLiveDrive,
-                        onDemo = { drive.start(DriveMode.Demo) },
-                        onStop = {
-                            if (state.mode == DriveMode.Live) {
-                                startService(Intent(this, DriveService::class.java).setAction(DriveService.END_DRIVE))
-                            } else drive.stop()
+                    CommsCordShell(
+                        tab = tab,
+                        onTabChanged = { tab = it },
+                        action = {
+                            DriveAction(state.mode, discordStatus, onStart = ::startLiveDrive, onStop = ::endDrive)
                         },
-                        onSpeedChanged = drive::setSpeed,
-                        onShareSpeedChanged = drive::setShareSpeed,
-                        onShareMappedLimitChanged = drive::setShareMappedLimit,
-                        onShareMusicChanged = drive::setShareMusic,
-                        onShareToDiscordChanged = drive::setShareToDiscord,
-                        onEnableSpeed = ::requestSpeedLocation,
-                        onLocationSettings = { openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
-                        onAppSettings = {
-                            openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-                        },
-                        onEnableMusic = { openSettings(commsCord.music.accessSettingsIntent()) },
-                    )
+                    ) { modifier ->
+                        when (tab) {
+                            CommsCordTab.Live -> DriveScreen(
+                                state = state,
+                                discordStatus = discordStatus,
+                                onDemo = { drive.start(DriveMode.Demo) },
+                                onSpeedChanged = drive::setSpeed,
+                                onShareSpeedChanged = drive::setShareSpeed,
+                                onShareMappedLimitChanged = drive::setShareMappedLimit,
+                                onShareMusicChanged = drive::setShareMusic,
+                                onEnableSpeed = ::requestSpeedLocation,
+                                onLocationSettings = ::openLocationSettings,
+                                onAppSettings = ::openAppSettings,
+                                onEnableMusic = ::openTrackSettings,
+                                modifier = modifier,
+                            )
+                            CommsCordTab.Artwork -> ArtworkScreen(
+                                drive = state,
+                                studio = commsCord.artwork,
+                                onChoose = drive::chooseArtwork,
+                                modifier = modifier,
+                            )
+                            CommsCordTab.Settings -> SettingsScreen(
+                                onOpenMaps = { showMaps = true },
+                                onEnableMusic = ::openTrackSettings,
+                                onLocationSettings = ::openLocationSettings,
+                                onAppSettings = ::openAppSettings,
+                                modifier = modifier,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -102,6 +123,22 @@ class MainActivity : ComponentActivity() {
     private fun requestSpeedLocation() {
         locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
+
+    private fun endDrive() {
+        if (drive.state.value.mode == DriveMode.Live) {
+            startService(Intent(this, DriveService::class.java).setAction(DriveService.END_DRIVE))
+        } else {
+            drive.stop()
+        }
+    }
+
+    private fun openLocationSettings() = openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+
+    private fun openTrackSettings() = openSettings(commsCord.music.accessSettingsIntent())
+
+    private fun openAppSettings() = openSettings(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+    )
 
     private fun hasPreciseLocation() = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
@@ -112,7 +149,7 @@ class MainActivity : ComponentActivity() {
             !hasPreciseLocation() -> requestSpeedLocation()
             location == null || !LocationManagerCompat.isLocationEnabled(location) -> {
                 showDriveStartFailed()
-                openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                openLocationSettings()
             }
             Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->

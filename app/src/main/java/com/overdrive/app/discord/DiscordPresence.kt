@@ -2,7 +2,6 @@ package com.overdrive.app.discord
 
 import android.content.res.Resources
 import android.os.SystemClock
-import com.overdrive.app.R
 import com.overdrive.app.media.MusicStatus
 import com.overdrive.app.model.DriveState
 import kotlinx.coroutines.NonCancellable
@@ -21,7 +20,7 @@ internal enum class DiscordUpdateResult { Pending, Accepted, Failed }
 
 internal interface DiscordPresenceClient {
     fun runCallbacks()
-    fun update(details: String, state: String?, startedAtEpochSeconds: Long)
+    fun update(activity: DiscordActivity)
     fun takeUpdateResult(): DiscordUpdateResult
     fun clear()
 }
@@ -61,7 +60,6 @@ internal class DiscordPresence(
         drive: StateFlow<DriveState>,
         startedAtEpochSeconds: Long,
     ) {
-        mutableStatus.value = DiscordPresenceStatus.Sending
         var lastSentAt = 0L
         var nextUpdateAt = 0L
         var pending: DiscordActivityFields? = null
@@ -77,7 +75,7 @@ internal class DiscordPresence(
                 publisher.clear()
                 pending = null
                 accepted = null
-                mutableStatus.value = DiscordPresenceStatus.Sending
+                mutableStatus.value = DiscordPresenceStatus.Ready
             }
 
             val sent = pending
@@ -107,11 +105,8 @@ internal class DiscordPresence(
             val needsUpdate = fields != accepted || mutableStatus.value == DiscordPresenceStatus.Failed ||
                 now - lastSentAt >= REFRESH_INTERVAL_MS
             if (pending == null && needsUpdate && now >= nextUpdateAt) {
-                publisher.update(
-                    resources.discordDriveDetails(fields.speedKmh, fields.mappedLimitKmh),
-                    fields.track?.let { resources.discordTrack(it) },
-                    startedAtEpochSeconds,
-                )
+                mutableStatus.value = DiscordPresenceStatus.Sending
+                publisher.update(resources.formatDiscordActivity(current))
                 pending = fields
                 lastSentAt = now
                 nextUpdateAt = now + UPDATE_INTERVAL_MS
@@ -129,10 +124,11 @@ internal class DiscordPresence(
     }
 }
 
-private data class DiscordActivityFields(
+internal data class DiscordActivityFields(
     val speedKmh: Int?,
     val mappedLimitKmh: Int?,
     val track: MusicStatus.Playing?,
+    val artwork: String,
 ) {
     fun hasRevokedField(drive: DriveState): Boolean =
         (speedKmh != null && !drive.shareSpeed) ||
@@ -141,16 +137,8 @@ private data class DiscordActivityFields(
 
     companion object {
         fun from(drive: DriveState) =
-            DiscordActivityFields(drive.presenceSpeedKmh, drive.presenceMappedLimitKmh, drive.presenceTrack)
+            DiscordActivityFields(
+                drive.presenceSpeedKmh, drive.presenceMappedLimitKmh, drive.presenceTrack, drive.presenceArtwork.discordImage,
+            )
     }
 }
-
-internal fun Resources.discordDriveDetails(speed: Int?, limit: Int?): String = when {
-    speed != null && limit != null -> getString(R.string.driving_speed_and_limit, speed, limit)
-    speed != null -> getString(R.string.driving_speed, speed)
-    limit != null -> getString(R.string.on_the_road_with_limit, limit)
-    else -> getString(R.string.on_the_road)
-}
-
-internal fun Resources.discordTrack(track: MusicStatus.Playing): String =
-    track.artist?.let { getString(R.string.track_with_artist, it, track.title) } ?: track.title

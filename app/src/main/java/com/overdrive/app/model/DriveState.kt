@@ -16,8 +16,14 @@ data class DriveState(
     val shareSpeed: Boolean = true,
     val shareMappedLimit: Boolean = false,
     val shareMusic: Boolean = true,
-    val shareToDiscord: Boolean = false,
     val startedAtEpochSeconds: Long? = null,
+    val artwork: PresenceArtwork = PresenceArtwork.CommsCord,
+    val generatedRoadArtwork: ArtworkImageRef? = null,
+    val carArtwork: ArtworkImageRef? = null,
+    val useRegionalRoad: Boolean = true,
+    val region: String? = null,
+    val cachedScene: CachedScene? = null,
+    val sceneStatus: SceneStatus = SceneStatus.Idle,
 ) {
     val isActive: Boolean get() = mode != null
     val speedKmh: Int?
@@ -41,8 +47,33 @@ data class DriveState(
     val presenceSpeedKmh: Int? get() = speedKmh?.takeIf { shareSpeed }
     val presenceMappedLimitKmh: Int? get() = mappedLimitKmh?.takeIf { shareMappedLimit }
     val presenceTrack: MusicStatus.Playing? get() = track?.takeIf { shareMusic }
+    internal val sceneKey: SceneKey?
+        get() {
+            val area = region ?: return null
+            if (mode != DriveMode.Live || artwork != PresenceArtwork.RoadScene || !useRegionalRoad) return null
+            return SceneKey(area)
+        }
+    internal val regionalImage: ArtworkImageRef?
+        get() = cachedScene?.takeIf { mode == null || region == it.key.region }?.image
+    internal val presenceArtwork: ArtworkImageRef get() = artworkFor(artwork) ?: ArtworkImageRef.AppIcon
     internal val discordPublishStartEpochSeconds: Long?
-        get() = startedAtEpochSeconds?.takeIf { mode == DriveMode.Live && shareToDiscord }
+        get() = startedAtEpochSeconds?.takeIf { mode == DriveMode.Live }
+
+    internal fun artworkFor(choice: PresenceArtwork): ArtworkImageRef? = when (choice) {
+        PresenceArtwork.CommsCord -> ArtworkImageRef.AppIcon
+        PresenceArtwork.RoadScene -> (if (useRegionalRoad) regionalImage else generatedRoadArtwork) ?: ArtworkImageRef.AppIcon
+        PresenceArtwork.MyCar -> carArtwork
+    }
+
+    internal fun withSpeedUpdate(update: SpeedUpdate): DriveState = copy(
+        gps = update,
+        region = when {
+            mode != DriveMode.Live || update == SpeedUpdate.PermissionRequired ||
+                update == SpeedUpdate.LocationOff || update == SpeedUpdate.Unavailable -> null
+            update is SpeedUpdate.Reading -> update.region ?: region
+            else -> region
+        },
+    )
 
     fun start(mode: DriveMode, nowMillis: Long, nowEpochSeconds: Long? = null): DriveState =
         if (isActive) this else copy(
@@ -56,8 +87,9 @@ data class DriveState(
         mode = null,
         startedAtMillis = null,
         elapsedSeconds = 0,
-        shareToDiscord = false,
         startedAtEpochSeconds = null,
+        region = null,
+        sceneStatus = SceneStatus.Idle,
     )
 
     fun clearLiveInputs(): DriveState = copy(gps = SpeedUpdate.WaitingForFix, music = MusicStatus.Unavailable)

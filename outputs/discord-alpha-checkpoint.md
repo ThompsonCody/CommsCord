@@ -1,6 +1,6 @@
 # CommsCord Discord checkpoint
 
-Publishing a real Discord activity requires a CommsCord application in the Discord Developer Portal and the official Android Social SDK. The Discord-enabled alpha requests automatic publishing during an opted-in drive, updates as the shared fields change, and requests a clear when the drive ends. An ongoing Android drive service keeps the session active while you switch apps.
+Publishing a real Discord activity requires a CommsCord application in the Discord Developer Portal and the official Android Social SDK. The Discord-enabled alpha requests automatic publishing during each live drive, updates as the shared fields change, and requests a clear when the drive ends. An ongoing Android drive service keeps the session active while you switch apps.
 
 ## Get the application ID and SDK
 
@@ -11,8 +11,8 @@ Publishing a real Discord activity requires a CommsCord application in the Disco
 
 ## Verify the first publishing build on the S21
 
-Upload [the CommsCord icon](CommsCord-discord-icon.png) in the Developer Portal under **CommsCord → Rich Presence → Art Assets** with the key `commscord`. The activity uses this key for its large image. [Discord art asset guide](https://docs.discord.com/developers/discord-social-sdk/development-guides/setting-rich-presence#uploading-assets)
+Upload [the CommsCord icon](CommsCord-discord-icon.png) in the Developer Portal under **CommsCord → Rich Presence → Art Assets** with the key `commscord`. The **CommsCord icon** artwork uses that key. **Road scene** uses a public image URL. [Discord art asset guide](https://docs.discord.com/developers/discord-social-sdk/development-guides/setting-rich-presence#setting-assets)
 
 1. Install or update Discord, sign in and enable activity sharing. Open CommsCord on the S21. From a second Discord account that can see your activity, open your profile. [Discord activity sharing settings](https://support.discord.com/hc/en-us/articles/7931156448919-Activity-Sharing-on-Discord-FAQ)
-2. While parked or at your desk, enable **Share this drive on Discord** and tap **Start drive**. Check that **CommsCord** and **On the road** appear on your profile as seen from the second account. Turn on track detection and enable song sharing to test a changing field. Tap **End drive** and check that the activity clears. Record any visible delay.
+2. While parked or at your desk, tap **Start drive & share to Discord**. Check that **CommsCord** and **On the road** appear on your profile as seen from the second account. In a build configured with the artwork service, choose **Artwork → Road scene → Use automatic scene**. Check that the icon appears while a new scene loads and that the regional scene replaces it without resetting the timer. Turn on track detection and enable song sharing to test a changing field. Tap **End drive** and check that the activity clears. Record any visible delay.
 3. Repeat while switching apps or locking the phone. Check that the card remains during the drive, then unlock and use **End drive** in the notification. Check **Recent Activity** and any gaming-hour total separately from the live timer. [Discord game detection documentation](https://github.com/discord/discord-api-docs/blob/main/developers/platform/claim-your-game.mdx)
