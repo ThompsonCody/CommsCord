@@ -36,6 +36,12 @@ $env:ANDROID_USER_HOME = Join-Path (Get-Location) '.android'
 
 Gradle's wrapper and distribution are pinned; the distribution checksum is in `gradle/wrapper/gradle-wrapper.properties`. Dependencies use fixed versions and a Compose BOM. A newer compile/target SDK does not set the minimum installable Android version: `minSdk = 26` does that.
 
+## Versioning and releases
+
+Commit completed changes in focused Git commits. Keep the Android version stable across ordinary Android Studio runs. Before sharing a new alpha build, increment the `-alpha.N` suffix in `versionName` and increase Android's `versionCode` in `app/build.gradle.kts`. Use the same version pair for the phone and emulator APKs from that build.
+
+Record the changes in [CHANGELOG.md](CHANGELOG.md), verify the build and tests, and put an annotated `v<versionName>` tag on the release commit. Name the APKs with that version and their target device. A changed build gets a new version, so published tags and APKs can keep their original identity.
+
 ## Code map
 
 | File | Responsibility |

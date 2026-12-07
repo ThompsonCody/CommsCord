@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.3.0-alpha.12
+
+Android version code 15. This release records the tested alpha source in Git, including the changes that accumulated after the committed alpha.5 baseline.
+
+- Redesigned the Live screen around the Discord sharing status and a preview of the outgoing activity.
+- Added Artwork and Settings tabs, including informational Discord visibility guidance and photo-based car artwork.
+- Added one shared road scene per region with on-device region selection and confirmed boundary crossings. The app uses its icon while artwork loads or when a scene is unavailable.
+- Added the artwork service for shared scenes and moderated image hosting. These features need a build configured with a deployed artwork service.
+
+## 0.3.0-alpha.5
+
+Android version code 8. The Git baseline includes automatic Discord Rich Presence for live sessions, with a foreground drive service and live road-limit lookup.
