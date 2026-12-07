@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Hide the automatic scene control when the build has no renderer address. Show a saved regional preference as selected while the card uses the fallback icon.
+
 ## 0.3.0-alpha.12
 
 Android version code 15. This release records the tested alpha source in Git, including the changes that accumulated after the committed alpha.5 baseline.

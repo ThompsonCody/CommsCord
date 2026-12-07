@@ -53,6 +53,7 @@ import com.overdrive.app.artwork.ArtworkIssue
 import com.overdrive.app.artwork.ArtworkStudio
 import com.overdrive.app.artwork.ArtworkStudioState
 import com.overdrive.app.model.ArtworkImageRef
+import com.overdrive.app.model.DriveMode
 import com.overdrive.app.model.DriveState
 import com.overdrive.app.model.PresenceArtwork
 import com.overdrive.app.model.SceneStatus
@@ -114,7 +115,9 @@ internal fun ArtworkScreen(
 @Composable
 private fun ArtworkChoice(artwork: PresenceArtwork, drive: DriveState, onOpen: () -> Unit) {
     val selected = drive.artwork == artwork
-    val activeLabel = stringResource(R.string.artwork_in_use)
+    val awaitingRegionalScene = artwork == PresenceArtwork.RoadScene && drive.useRegionalRoad &&
+        (drive.mode != DriveMode.Live || drive.regionalImage == null)
+    val activeLabel = stringResource(if (awaitingRegionalScene) R.string.artwork_selected else R.string.artwork_in_use)
     val description = when (artwork) {
         PresenceArtwork.CommsCord -> R.string.artwork_icon_detail
         PresenceArtwork.RoadScene -> R.string.artwork_road_detail
@@ -156,8 +159,10 @@ private fun RoadArtworkDetail(
     val canEdit = editor.working == null
     val isSelected = drive.artwork == mode
     Text(stringResource(R.string.artwork_auto_title), style = MaterialTheme.typography.titleLarge)
-    Text(stringResource(R.string.artwork_auto_detail), style = MaterialTheme.typography.bodyMedium)
-    drive.regionalImage?.let { ArtworkFrame(it) }
+    if (editor.configured) {
+        Text(stringResource(R.string.artwork_auto_detail), style = MaterialTheme.typography.bodyMedium)
+        drive.regionalImage?.let { ArtworkFrame(it) }
+    }
     val status = when {
         !editor.configured -> R.string.artwork_regional_unconfigured
         !isSelected || !drive.useRegionalRoad -> null
@@ -167,8 +172,14 @@ private fun RoadArtworkDetail(
         else -> null
     }
     if (status != null) Text(stringResource(status), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-    ArtworkApply(isSelected && drive.useRegionalRoad, canEdit, R.string.artwork_use_auto) {
-        onChoose(mode, true)
+    if (editor.configured) {
+        val activeScene = drive.mode == DriveMode.Live && drive.regionalImage != null
+        ArtworkApply(
+            selected = isSelected && drive.useRegionalRoad,
+            enabled = canEdit,
+            label = R.string.artwork_use_auto,
+            selectedLabel = if (activeScene) R.string.artwork_in_use else R.string.artwork_selected,
+        ) { onChoose(mode, true) }
     }
 
     ArtworkProgress(editor)
@@ -206,7 +217,7 @@ private fun CarArtworkDetail(
             Text(stringResource(R.string.artwork_saved_car), style = MaterialTheme.typography.titleMedium)
             ArtworkFrame(saved)
         }
-        ArtworkApply(drive.artwork == mode, canEdit, R.string.artwork_use_saved, onUseSaved)
+        ArtworkApply(drive.artwork == mode, canEdit, R.string.artwork_use_saved, onUse = onUseSaved)
     }
 }
 
@@ -247,7 +258,13 @@ private fun PublishArtwork(editor: ArtworkStudioState, canEdit: Boolean, onPubli
 }
 
 @Composable
-private fun ArtworkApply(selected: Boolean, enabled: Boolean, @StringRes label: Int = R.string.artwork_choose, onUse: () -> Unit) {
+private fun ArtworkApply(
+    selected: Boolean,
+    enabled: Boolean,
+    @StringRes label: Int = R.string.artwork_choose,
+    @StringRes selectedLabel: Int = R.string.artwork_in_use,
+    onUse: () -> Unit,
+) {
     if (selected) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -261,7 +278,7 @@ private fun ArtworkApply(selected: Boolean, enabled: Boolean, @StringRes label: 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(R.string.artwork_check), color = CommsCordAmber)
-                Text(stringResource(R.string.artwork_in_use), color = CommsCordAmber)
+                Text(stringResource(selectedLabel), color = CommsCordAmber)
             }
         }
     } else ArtworkButton(label, enabled, onUse)

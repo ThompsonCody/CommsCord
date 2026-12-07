@@ -8,6 +8,7 @@
     <string name="artwork_back">Back to Artwork</string>
     <string name="artwork_choose">Use this artwork</string>
     <string name="artwork_in_use">In use</string>
+    <string name="artwork_selected">Selected</string>
     <string name="artwork_check" translatable="false">✓</string>
     <string name="artwork_add" translatable="false">＋</string>
     <string name="artwork_icon_detail">Use the CommsCord logo.</string>
