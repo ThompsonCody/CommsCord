@@ -10,6 +10,7 @@ import com.overdrive.app.model.CachedScene
 import com.overdrive.app.model.DriveMode
 import com.overdrive.app.model.DriveState
 import com.overdrive.app.model.PresenceArtwork
+import com.overdrive.app.model.RegionalPhoto
 import com.overdrive.app.model.SceneKey
 import com.overdrive.app.model.SceneRegionTracker
 import com.overdrive.app.model.SceneRegions
@@ -33,7 +34,7 @@ class DiscordActivityTest {
         val drive = DriveState(shareMappedLimit = true).start(DriveMode.Live, 5_000, 10)
             .copy(gps = SpeedUpdate.Reading(48, 50), music = MusicStatus.Playing("Song", "Artist"))
         val original = DiscordActivityFields.from(drive)
-        val key = SceneKey("ca-bc-shuswap")
+        val key = SceneKey("cell-141-179")
         val scene = ArtworkImageRef("https://artwork.example/artwork/shuswap.jpg", R.string.artwork_road_scene)
         val changed = drive.copy(artwork = PresenceArtwork.RoadScene, region = key.region, cachedScene = CachedScene(key, scene))
         val update = DiscordActivityFields.from(changed)
@@ -66,13 +67,16 @@ class DiscordActivityTest {
         val fixed = drive.withSpeedUpdate(SpeedUpdate.Reading(64, region = shuswap))
         val key = requireNotNull(fixed.sceneKey)
         assertEquals(key, fixed.copy(startedAtEpochSeconds = 101).sceneKey)
-        val image = ArtworkImageRef("https://artwork.example/artwork/a.jpg", R.string.artwork_road_scene)
-        val ready = fixed.copy(cachedScene = CachedScene(key, image))
+        val image = requireNotNull(RegionalPhoto.forRegion(shuswap)).image
+        val ready = fixed
+        assertNull(ready.hostedSceneKey)
         assertEquals(key, ready.withSpeedUpdate(SpeedUpdate.Reading(30, region = shuswap)).sceneKey)
         assertEquals(image, ready.clearLiveInputs().presenceArtwork)
         val moved = ready.withSpeedUpdate(SpeedUpdate.Reading(64, region = vancouver))
         assertEquals(vancouver, moved.sceneKey?.region)
-        assertEquals(ArtworkImageRef.AppIcon, moved.presenceArtwork)
+        assertEquals(RegionalPhoto.forRegion(vancouver)?.image, moved.presenceArtwork)
+        assertNotEquals(image, moved.presenceArtwork)
+        assertEquals(ArtworkImageRef.AppIcon, moved.withSpeedUpdate(SpeedUpdate.Reading(64, region = "cell-141-179")).presenceArtwork)
         val restarted = ready.stop().start(DriveMode.Live, 200, 500)
         assertNull(restarted.sceneKey)
         assertEquals(ArtworkImageRef.AppIcon, restarted.presenceArtwork)
@@ -114,7 +118,7 @@ class DiscordActivityTest {
         assertEquals(original, DiscordActivityFields.from(fixed))
         assertEquals(original.copy(artwork = new.discordImage), DiscordActivityFields.from(fixed.copy(generatedRoadArtwork = new)))
         assertNull(fixed.sceneKey)
-        assertEquals(ArtworkImageRef.AppIcon, fixed.copy(useRegionalRoad = true).presenceArtwork)
+        assertEquals(RegionalPhoto.forRegion("ca-bc-shuswap")?.image, fixed.copy(useRegionalRoad = true).presenceArtwork)
         assertEquals(new, fixed.copy(artwork = PresenceArtwork.MyCar, carArtwork = new).presenceArtwork)
         assertEquals(ArtworkImageRef.AppIcon, fixed.copy(artwork = PresenceArtwork.MyCar).presenceArtwork)
     }

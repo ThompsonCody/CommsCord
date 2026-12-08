@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -56,6 +57,7 @@ import com.overdrive.app.model.ArtworkImageRef
 import com.overdrive.app.model.DriveMode
 import com.overdrive.app.model.DriveState
 import com.overdrive.app.model.PresenceArtwork
+import com.overdrive.app.model.RegionalPhoto
 import com.overdrive.app.model.SceneStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -159,28 +161,30 @@ private fun RoadArtworkDetail(
     val canEdit = editor.working == null
     val isSelected = drive.artwork == mode
     Text(stringResource(R.string.artwork_auto_title), style = MaterialTheme.typography.titleLarge)
-    if (editor.configured) {
-        Text(stringResource(R.string.artwork_auto_detail), style = MaterialTheme.typography.bodyMedium)
-        drive.regionalImage?.let { ArtworkFrame(it) }
+    Text(stringResource(R.string.artwork_auto_detail), style = MaterialTheme.typography.bodyMedium)
+    drive.regionalImage?.let { ArtworkFrame(it) }
+    RegionalPhoto.forRegion(drive.region)?.let { photo ->
+        val uriHandler = LocalUriHandler.current
+        TextButton(onClick = { uriHandler.openUri(photo.source) }) {
+            Text(stringResource(R.string.artwork_region_credit, photo.credit))
+        }
     }
     val status = when {
-        !editor.configured -> R.string.artwork_regional_unconfigured
         !isSelected || !drive.useRegionalRoad -> null
-        drive.sceneStatus == SceneStatus.Loading -> R.string.artwork_regional_loading
+        drive.mode != DriveMode.Live || drive.region == null -> R.string.artwork_regional_waiting
+        drive.regionalImage != null -> null
+        !editor.configured -> R.string.artwork_regional_unavailable
         drive.sceneStatus == SceneStatus.Unavailable -> R.string.artwork_regional_unavailable
-        drive.regionalImage == null -> R.string.artwork_regional_waiting
-        else -> null
+        else -> R.string.artwork_regional_loading
     }
     if (status != null) Text(stringResource(status), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-    if (editor.configured) {
-        val activeScene = drive.mode == DriveMode.Live && drive.regionalImage != null
-        ArtworkApply(
-            selected = isSelected && drive.useRegionalRoad,
-            enabled = canEdit,
-            label = R.string.artwork_use_auto,
-            selectedLabel = if (activeScene) R.string.artwork_in_use else R.string.artwork_selected,
-        ) { onChoose(mode, true) }
-    }
+    val activeScene = drive.mode == DriveMode.Live && drive.regionalImage != null
+    ArtworkApply(
+        selected = isSelected && drive.useRegionalRoad,
+        enabled = canEdit,
+        label = R.string.artwork_use_auto,
+        selectedLabel = if (activeScene) R.string.artwork_in_use else R.string.artwork_selected,
+    ) { onChoose(mode, true) }
 
     ArtworkProgress(editor)
     val saved = drive.generatedRoadArtwork

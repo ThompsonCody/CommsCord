@@ -46,8 +46,8 @@ class RegionalSceneCacheTest {
             val observer = launch {
                 observeRegionalScenes(drive, cache) { key ->
                     calls.add(key.region)
-                    if (key.region == "ca-bc-shuswap") firstReady.await()
-                    if (key.region == "ca-bc-okanagan") {
+                    if (key.region == "cell-141-179") firstReady.await()
+                    if (key.region == "cell-142-179") {
                         pending.complete(Unit)
                         try { awaitCancellation() } finally { cancelled.complete(Unit) }
                     }
@@ -55,22 +55,22 @@ class RegionalSceneCacheTest {
                 }
             }
             try {
-                drive.update { it.withSpeedUpdate(SpeedUpdate.Reading(50, region = "ca-bc-shuswap")) }
+                drive.update { it.withSpeedUpdate(SpeedUpdate.Reading(50, region = "cell-141-179")) }
                 val firstLoading = drive.first { it.sceneStatus == SceneStatus.Loading }
                 assertEquals(ArtworkImageRef.AppIcon, firstLoading.presenceArtwork)
                 assertEquals(track, DiscordActivityFields.from(firstLoading).track)
                 firstReady.complete(Unit)
                 drive.first { it.regionalImage != null }
-                drive.update { it.withSpeedUpdate(SpeedUpdate.Reading(75, region = "ca-bc-shuswap")) }
+                drive.update { it.withSpeedUpdate(SpeedUpdate.Reading(75, region = "cell-141-179")) }
                 yield()
-                drive.update { it.withSpeedUpdate(SpeedUpdate.Reading(66, region = "ca-bc-okanagan")) }
+                drive.update { it.withSpeedUpdate(SpeedUpdate.Reading(66, region = "cell-142-179")) }
                 pending.await()
                 assertEquals(ArtworkImageRef.AppIcon, drive.value.presenceArtwork)
-                drive.update { it.withSpeedUpdate(SpeedUpdate.Reading(40, region = "ca-bc-metro-vancouver")).tick(6_001) }
-                val arrived = drive.first { it.regionalImage?.discordImage?.contains("metro-vancouver") == true }
+                drive.update { it.withSpeedUpdate(SpeedUpdate.Reading(40, region = "cell-143-179")).tick(6_001) }
+                val arrived = drive.first { it.regionalImage?.discordImage?.contains("cell-143-179") == true }
                 cancelled.await()
                 assertEquals(arrived.cachedScene, cache.restore())
-                assertEquals(listOf("ca-bc-shuswap", "ca-bc-okanagan", "ca-bc-metro-vancouver"), calls)
+                assertEquals(listOf("cell-141-179", "cell-142-179", "cell-143-179"), calls)
                 assertEquals(firstLoading.discordPublishStartEpochSeconds, arrived.discordPublishStartEpochSeconds)
                 assertEquals(6L, arrived.elapsedSeconds)
                 assertEquals(40, DiscordActivityFields.from(arrived).speedKmh)
@@ -86,13 +86,13 @@ class RegionalSceneCacheTest {
         withTimeout(5_000) {
             val cache = RegionalSceneCache(temp.newFolder(), "https://artwork.example")
             val drive = MutableStateFlow(DriveState(artwork = PresenceArtwork.RoadScene).start(DriveMode.Live, 1, 10)
-                .withSpeedUpdate(SpeedUpdate.Reading(25, region = "ca-bc-shuswap")))
+                .withSpeedUpdate(SpeedUpdate.Reading(25, region = "cell-141-179")))
             val observer = launch { observeRegionalScenes(drive, cache) { throw IOException("test outage") } }
             try {
                 drive.first { it.sceneStatus == SceneStatus.Unavailable }
                 val track = MusicStatus.Playing("New song", "Artist")
                 drive.update {
-                    it.withSpeedUpdate(SpeedUpdate.Reading(45, region = "ca-bc-shuswap")).tick(3_001).copy(music = track)
+                    it.withSpeedUpdate(SpeedUpdate.Reading(45, region = "cell-141-179")).tick(3_001).copy(music = track)
                 }
                 val current = drive.value
                 assertEquals(ArtworkImageRef.AppIcon, current.presenceArtwork)

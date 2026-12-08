@@ -19,20 +19,20 @@ internal suspend fun observeRegionalScenes(
     cache: RegionalSceneCache,
     fetch: suspend (SceneKey) -> SceneDownload,
 ) {
-    drive.map { it.sceneKey }.distinctUntilChanged().collectLatest { key ->
-        drive.update { if (it.sceneKey == key) it.copy(sceneStatus = SceneStatus.Idle) else it }
+    drive.map { it.hostedSceneKey }.distinctUntilChanged().collectLatest { key ->
+        drive.update { if (it.hostedSceneKey == key) it.copy(sceneStatus = SceneStatus.Idle) else it }
         if (key == null || drive.value.cachedScene?.key == key) return@collectLatest
         var retryMillis = 30_000L
-        while (drive.value.sceneKey == key) {
-            drive.update { if (it.sceneKey == key) it.copy(sceneStatus = SceneStatus.Loading) else it }
+        while (drive.value.hostedSceneKey == key) {
+            drive.update { if (it.hostedSceneKey == key) it.copy(sceneStatus = SceneStatus.Loading) else it }
             try {
                 val download = fetch(key)
-                if (drive.value.sceneKey != key) return@collectLatest
+                if (drive.value.hostedSceneKey != key) return@collectLatest
                 // Finish the disk/state swap together even if selection changes during the write.
                 withContext(NonCancellable) {
                     val cached = withContext(Dispatchers.IO) { cache.replace(key, download) }
                     drive.update {
-                        it.copy(cachedScene = cached, sceneStatus = if (it.sceneKey == key) SceneStatus.Idle else it.sceneStatus)
+                        it.copy(cachedScene = cached, sceneStatus = if (it.hostedSceneKey == key) SceneStatus.Idle else it.sceneStatus)
                     }
                 }
                 return@collectLatest
@@ -40,7 +40,7 @@ internal suspend fun observeRegionalScenes(
                 throw cancelled
             } catch (failure: Exception) {
                 val issue = (failure as? ArtworkRequestException)?.issue
-                drive.update { if (it.sceneKey == key) it.copy(sceneStatus = SceneStatus.Unavailable) else it }
+                drive.update { if (it.hostedSceneKey == key) it.copy(sceneStatus = SceneStatus.Unavailable) else it }
                 if (issue == ArtworkIssue.Input || issue == ArtworkIssue.Safety) return@collectLatest
                 delay(if (issue == ArtworkIssue.DailyLimit) 300_000L else retryMillis)
                 retryMillis = (retryMillis * 2).coerceAtMost(300_000L)

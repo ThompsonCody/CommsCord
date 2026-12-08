@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.3.0-alpha.13
 
-- Hide the automatic scene control when the build has no renderer address. Show a saved regional preference as selected while the card uses the fallback icon.
+Android version code 16.
+
+- Enable automatic road scenes without a hosted renderer in Shuswap, Metro Vancouver, Fraser Valley, Okanagan and Kamloops.
+- Show the regional preference as selected while the card uses the fallback icon.
 
 ## 0.3.0-alpha.12
 

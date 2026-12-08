@@ -7,7 +7,7 @@ Install the supplied APK on an Android 8.0 or newer phone. To transfer it withou
 1. Open CommsCord and choose **Try a demo**. The example speed, mapped limit, track and elapsed time work anywhere with no setup.
 2. Turn on **Mapped speed limit** under **Include on Discord card**. The demo card adds the sample limit. Scroll to **Device readings** and move the slider to see the speed update.
 3. Choose **End demo** when you're ready for a live session.
-4. Open **Artwork** to use the CommsCord icon, choose a road scene, or add a car photo. Choose **Use automatic scene** to share the same landscape as other drivers in your broad region. The icon appears while a scene loads, and region changes leave the drive running. [Artwork service setup](../tools/artwork-service/README.md)
+4. Open **Artwork** to use the CommsCord icon, choose a road scene, or add a car photo. Choose **Use automatic scene** for a landscape from your broad region. Five British Columbia regions have built-in photos. The icon appears when artwork is unavailable, and region changes leave the drive running. [Photo credits and optional artwork service setup](../tools/artwork-service/README.md)
 
 ## Try a live drive
 

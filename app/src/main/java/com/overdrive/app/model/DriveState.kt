@@ -54,7 +54,10 @@ data class DriveState(
             return SceneKey(area)
         }
     internal val regionalImage: ArtworkImageRef?
-        get() = cachedScene?.takeIf { mode == null || region == it.key.region }?.image
+        get() = RegionalPhoto.forRegion(region)?.image
+            ?: cachedScene?.takeIf { mode == null || region == it.key.region }?.image
+    internal val hostedSceneKey: SceneKey?
+        get() = sceneKey?.takeUnless { RegionalPhoto.forRegion(it.region) != null }
     internal val presenceArtwork: ArtworkImageRef get() = artworkFor(artwork) ?: ArtworkImageRef.AppIcon
     internal val discordPublishStartEpochSeconds: Long?
         get() = startedAtEpochSeconds?.takeIf { mode == DriveMode.Live }

@@ -1,8 +1,19 @@
 # CommsCord artwork service
 
-CommsCord uses the hosted renderer for regional road scenes and photo hosting for Discord. The operator supplies the public origin when building the Android app and keeps the image provider key on the server.
+Automatic scenes for the five built-in BC regions work directly from the Android app. A hosted renderer can extend coverage beyond those regions and enables personal photo publishing.
+
+## Built-in photo credits
+
+- Shuswap Lake near Salmon Arm by Florian Fuchs, CC BY 3.0. [Photo and license](https://commons.wikimedia.org/wiki/File:Shuswap_Lake_near_Salmon_Arm.jpg)
+- Vancouver Burrard Inlet by ItzaFineDay, CC BY 2.0. [Photo and license](https://commons.wikimedia.org/wiki/File:Vancouver_Burrard_Inlet.jpg)
+- Fraser River and Lake Okanagan by Jack Borno, CC BY-SA 3.0. [Fraser photo and license](https://commons.wikimedia.org/wiki/File:Fraser_River_-_panoramio.jpg) · [Okanagan photo and license](https://commons.wikimedia.org/wiki/File:Lake_Okanagan_-_panoramio.jpg)
+- Columbia Lookout in Kamloops by Tlönorbis, CC0. [Photo and license](https://commons.wikimedia.org/wiki/File:View_from_Columbia_Lookout,_Kamloops.jpg)
+
+The app bundles the Commons thumbnails and crops them to fit the activity preview.
 
 ## Run and connect
+
+The operator supplies the public origin when building the Android app and keeps the image provider key on the server.
 
 1. Install Node.js 22.17 or later. In this directory, run `npm ci` and `npm test`.
 2. Create `.env` in this directory using the settings below. Use an OpenAI project with image API access.
