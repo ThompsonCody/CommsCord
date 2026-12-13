@@ -85,14 +85,29 @@ internal fun ArtworkScreen(
         modifier = modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (detail != null) TextButton(onClick = back) { Text(stringResource(R.string.artwork_back)) }
-        CommsCordSectionLabel(detail?.label ?: R.string.artwork_tab)
+        detail?.let { choice ->
+            TextButton(onClick = back) { Text(stringResource(R.string.artwork_back)) }
+            CommsCordSectionLabel(choice.label)
+        }
         when (detail) {
             null -> {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        stringResource(R.string.artwork_tab),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        stringResource(R.string.artwork_picker_detail),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                CurrentArtwork(drive)
                 ArtworkProgress(editor)
-                Text(stringResource(R.string.artwork_picker_detail), style = MaterialTheme.typography.bodyMedium)
+                CommsCordLabel(R.string.artwork_choice)
                 PresenceArtwork.entries.forEach { choice ->
-                    ArtworkChoice(choice, drive, onOpen = { detail = choice })
+                    ArtworkChoice(choice, drive, editor.configured, onOpen = { detail = choice })
                 }
             }
             PresenceArtwork.CommsCord -> {
@@ -115,19 +130,57 @@ internal fun ArtworkScreen(
 }
 
 @Composable
-private fun ArtworkChoice(artwork: PresenceArtwork, drive: DriveState, onOpen: () -> Unit) {
+private fun CurrentArtwork(drive: DriveState) {
+    val image = drive.presenceArtwork
+    val detail = when {
+        image != ArtworkImageRef.AppIcon -> null
+        drive.artwork == PresenceArtwork.RoadScene && drive.useRegionalRoad -> R.string.artwork_road_fallback
+        drive.artwork != PresenceArtwork.CommsCord -> R.string.artwork_custom_fallback
+        else -> R.string.artwork_icon_current
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = CommsCordCutCorners,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, CommsCordLine),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CommsCordLabel(R.string.artwork_current, color = CommsCordAmber)
+            Row(
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ArtworkImage(image, Modifier.size(62.dp), description = null)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(stringResource(image.label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (detail != null) Text(
+                        stringResource(detail),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArtworkChoice(artwork: PresenceArtwork, drive: DriveState, photoPublishing: Boolean, onOpen: () -> Unit) {
     val selected = drive.artwork == artwork
-    val awaitingRegionalScene = artwork == PresenceArtwork.RoadScene && drive.useRegionalRoad &&
-        (drive.mode != DriveMode.Live || drive.regionalImage == null)
-    val activeLabel = stringResource(if (awaitingRegionalScene) R.string.artwork_selected else R.string.artwork_in_use)
+    val selectedLabel = stringResource(R.string.artwork_selected)
     val description = when (artwork) {
         PresenceArtwork.CommsCord -> R.string.artwork_icon_detail
         PresenceArtwork.RoadScene -> R.string.artwork_road_detail
-        PresenceArtwork.MyCar -> R.string.artwork_car_detail
+        PresenceArtwork.MyCar -> if (photoPublishing || drive.carArtwork != null) {
+            R.string.artwork_car_detail
+        } else {
+            R.string.artwork_photo_publishing_required
+        }
     }
     Surface(
         onClick = onOpen,
-        modifier = Modifier.fillMaxWidth().semantics { if (selected) stateDescription = activeLabel },
+        modifier = Modifier.fillMaxWidth().semantics { if (selected) stateDescription = selectedLabel },
         shape = CommsCordCutCorners,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, if (selected) CommsCordAmber else CommsCordLine),
@@ -137,14 +190,21 @@ private fun ArtworkChoice(artwork: PresenceArtwork, drive: DriveState, onOpen: (
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val image = drive.artworkFor(artwork)
-            if (image != null) ArtworkImage(image, Modifier.size(60.dp), description = null)
-            else Box(Modifier.size(60.dp), contentAlignment = Alignment.Center) {
+            val saved = drive.artworkFor(artwork)
+            val image = if (artwork == PresenceArtwork.RoadScene && saved == ArtworkImageRef.AppIcon) {
+                RegionalPhoto.forRegion("ca-bc-kamloops")?.image
+            } else saved
+            if (image != null) ArtworkImage(image, Modifier.size(44.dp), description = null)
+            else Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.artwork_add), style = MaterialTheme.typography.titleLarge, color = CommsCordCobalt)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(artwork.label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(stringResource(description), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(artwork.label), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    stringResource(description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             if (selected) Text(stringResource(R.string.artwork_check), color = CommsCordAmber)
         }

@@ -55,7 +55,7 @@ class AndroidMusicSource(context: Context) {
         }
     }
 
-    private fun hasAccess(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+    internal fun hasAccess(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
         notifications?.isNotificationListenerAccessGranted(listener) == true
     } else {
         appContext.packageName in NotificationManagerCompat.getEnabledListenerPackages(appContext)

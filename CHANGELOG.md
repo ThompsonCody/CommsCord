@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0-alpha.14
+
+Android version code 17.
+
+- Combine sharing status and the Discord preview on Live, with field-specific guidance beside the sharing controls.
+- Show the image currently used for Discord separately from the preferred artwork.
+- Use the CommsCord site’s heading and label fonts across the Android app.
+
 ## 0.3.0-alpha.13
 
 Android version code 16.

@@ -44,6 +44,7 @@ import com.overdrive.app.ui.SettingsScreen
 class MainActivity : ComponentActivity() {
     private val commsCord get() = application as CommsCordApplication
     private val drive get() = commsCord.drive
+    private var trackAccessGranted by mutableStateOf(false)
     private val offlineMapsViewModel: OfflineMapsViewModel by viewModels {
         viewModelFactory {
             initializer { OfflineMapsViewModel(commsCord.roadMaps, PlaceSearch(applicationContext)) }
@@ -89,6 +90,7 @@ class MainActivity : ComponentActivity() {
                             CommsCordTab.Live -> DriveScreen(
                                 state = state,
                                 discordStatus = discordStatus,
+                                trackAccessGranted = trackAccessGranted,
                                 onDemo = { drive.start(DriveMode.Demo) },
                                 onSpeedChanged = drive::setSpeed,
                                 onShareSpeedChanged = drive::setShareSpeed,
@@ -118,6 +120,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        trackAccessGranted = commsCord.music.hasAccess()
     }
 
     private fun requestSpeedLocation() {

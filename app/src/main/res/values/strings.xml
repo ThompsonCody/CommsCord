@@ -3,6 +3,9 @@
     <string name="live_tab">Live</string>
     <string name="settings_tab">Settings</string>
     <string name="device_readings">Device readings</string>
+    <string name="device_readings_expanded">Expanded</string>
+    <string name="device_readings_collapsed">Collapsed</string>
+    <string name="device_readings_disclosure" translatable="false">▸</string>
     <string name="speed">Speed</string>
     <string name="speed_value">%1$d</string>
     <string name="speed_missing">—</string>
@@ -22,6 +25,7 @@
     <string name="on_the_road_with_limit">On the road · Mapped limit %1$d km/h</string>
     <string name="mapped_limit_value">Mapped limit %1$d km/h</string>
     <string name="mapped_limit_unavailable">Mapped limit unavailable here</string>
+    <string name="mapped_limit_waiting_for_location">Waiting for a location fix to match a road.</string>
     <string name="road_map_credit">© OpenStreetMap contributors</string>
     <string name="elapsed">%1$s elapsed</string>
     <string name="activity_fields">Include on Discord card</string>
@@ -33,7 +37,7 @@
     <string name="share_mapped_limit">Mapped speed limit</string>
     <string name="share_music">Current track</string>
     <string name="now_playing">Now playing</string>
-    <string name="music_access_rationale">Android calls this notification access. CommsCord reads the active player’s title and artist.</string>
+    <string name="music_access_rationale">Android notification access lets CommsCord read the current track’s title and artist.</string>
     <string name="enable_music">Enable track detection</string>
     <string name="nothing_playing">No active track</string>
     <string name="track_with_artist">%1$s — %2$s</string>
@@ -50,8 +54,7 @@
     <string name="discord_idle_detail">Start a drive to publish your activity.</string>
     <string name="discord_waiting">Waiting to send</string>
     <string name="discord_sending">Sending to Discord…</string>
-    <string name="discord_update_accepted">Update accepted</string>
-    <string name="discord_accepted">Check your profile from another account to verify visibility.</string>
+    <string name="discord_update_accepted">Discord accepted the update</string>
     <string name="discord_update_failed">Couldn’t publish</string>
     <string name="discord_failed">Check that Discord is installed and signed in on this phone.</string>
     <string name="offline_maps">Offline maps</string>

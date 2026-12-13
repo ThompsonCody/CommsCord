@@ -2,15 +2,38 @@ package com.overdrive.app.ui
 
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.overdrive.app.R
 
 internal val CommsCordAmber = Color(0xFFFFC247)
 internal val CommsCordCobalt = Color(0xFF63AEFF)
 internal val CommsCordLine = Color(0xFF294766)
 internal val CommsCordCutCorners = CutCornerShape(topStart = 9.dp, bottomEnd = 9.dp)
+
+@OptIn(ExperimentalTextApi::class)
+internal val CommsCordGeist = FontFamily(
+    Font(R.font.geist, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
+    Font(R.font.geist, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
+    Font(R.font.geist, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
+)
+
+internal val CommsCordMono = FontFamily(Font(R.font.ibm_plex_mono_semibold, FontWeight.SemiBold))
+
+private val DefaultTypography = Typography()
+private val CommsCordTypography = DefaultTypography.copy(
+    titleLarge = DefaultTypography.titleLarge.copy(fontFamily = CommsCordGeist, fontWeight = FontWeight.SemiBold),
+    titleMedium = DefaultTypography.titleMedium.copy(fontFamily = CommsCordGeist),
+    titleSmall = DefaultTypography.titleSmall.copy(fontFamily = CommsCordGeist),
+)
 
 private val CommsCordColors = darkColorScheme(
     primary = CommsCordCobalt,
@@ -30,5 +53,5 @@ private val CommsCordColors = darkColorScheme(
 
 @Composable
 fun CommsCordTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = CommsCordColors, content = content)
+    MaterialTheme(colorScheme = CommsCordColors, typography = CommsCordTypography, content = content)
 }

@@ -29,11 +29,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.overdrive.app.R
+import java.util.Locale
 
 internal enum class CommsCordTab(@get:StringRes val label: Int) {
     Live(R.string.live_tab),
@@ -52,9 +52,12 @@ internal fun CommsCordShell(
         topBar = { CommsCordHeader() },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    if (tab == CommsCordTab.Live) Box(Modifier.padding(bottom = 8.dp)) { action() }
-                    CommsCordTabs(tab, onTabChanged)
+                Column(Modifier.navigationBarsPadding()) {
+                    HorizontalDivider(color = CommsCordLine)
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        if (tab == CommsCordTab.Live) Box(Modifier.padding(bottom = 8.dp)) { action() }
+                        CommsCordTabs(tab, onTabChanged)
+                    }
                 }
             }
         },
@@ -69,11 +72,11 @@ private fun CommsCordHeader() {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DoubleSlash(CommsCordCobalt, Modifier.size(width = 36.dp, height = 20.dp))
+            DoubleSlash(CommsCordCobalt, Modifier.size(width = 28.dp, height = 17.dp))
             Text(
                 stringResource(R.string.app_name),
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Black,
+                fontFamily = CommsCordGeist,
+                fontWeight = FontWeight.Bold,
                 fontSize = 24.sp,
                 letterSpacing = (-0.6).sp,
             )
@@ -91,7 +94,7 @@ private fun CommsCordTabs(tab: CommsCordTab, onTabChanged: (CommsCordTab) -> Uni
             Surface(
                 modifier = Modifier.weight(1f),
                 color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background,
-                border = BorderStroke(1.dp, if (selected) accent else CommsCordLine),
+                border = if (selected) BorderStroke(1.dp, accent.copy(alpha = 0.55f)) else null,
                 shape = CommsCordCutCorners,
             ) {
                 Row(
@@ -103,7 +106,7 @@ private fun CommsCordTabs(tab: CommsCordTab, onTabChanged: (CommsCordTab) -> Uni
                     DoubleSlash(accent, Modifier.size(width = 12.dp, height = 10.dp))
                     Text(
                         stringResource(target.label),
-                        color = if (selected) accent else MaterialTheme.colorScheme.onSurface,
+                        color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -126,12 +129,25 @@ internal fun CommsCordSectionLabel(@StringRes label: Int, modifier: Modifier = M
                 modifier = Modifier.semantics { heading() }.padding(horizontal = 12.dp, vertical = 4.dp),
                 color = Color(0xFFD8EAFF),
                 style = MaterialTheme.typography.labelLarge,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
+                fontFamily = CommsCordMono,
+                fontWeight = FontWeight.SemiBold,
             )
         }
         HorizontalDivider(Modifier.weight(1f), color = CommsCordLine)
     }
+}
+
+@Composable
+internal fun CommsCordLabel(@StringRes label: Int, modifier: Modifier = Modifier, color: Color = CommsCordCobalt) {
+    Text(
+        stringResource(label).uppercase(Locale.getDefault()),
+        modifier = modifier.semantics { heading() },
+        style = MaterialTheme.typography.labelSmall,
+        color = color,
+        fontFamily = CommsCordMono,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.8.sp,
+    )
 }
 
 @Composable
