@@ -23,6 +23,8 @@
     <string name="driving_speed">Driving · %1$d km/h</string>
     <string name="driving_speed_and_limit">Driving · %1$d km/h · Mapped limit %2$d km/h</string>
     <string name="on_the_road_with_limit">On the road · Mapped limit %1$d km/h</string>
+    <string name="driving_on_road">Driving on %1$s</string>
+    <string name="driving_details_with_road">%1$s · %2$s</string>
     <string name="mapped_limit_value">Mapped limit %1$d km/h</string>
     <string name="mapped_limit_unavailable">Mapped limit unavailable here</string>
     <string name="mapped_limit_waiting_for_location">Waiting for a location fix to match a road.</string>
@@ -35,6 +37,9 @@
     <string name="drive_start_failed">Open CommsCord with Location on and allow precise location to start a drive.</string>
     <string name="share_speed">Current speed</string>
     <string name="share_mapped_limit">Mapped speed limit</string>
+    <string name="share_road_name">Share road name</string>
+    <string name="current_road">Current road</string>
+    <string name="road_name_unavailable">Road name unavailable</string>
     <string name="share_music">Current track</string>
     <string name="now_playing">Now playing</string>
     <string name="music_access_rationale">Android notification access lets CommsCord read the current track’s title and artist.</string>
@@ -76,7 +81,7 @@
     <string name="maps_error_network">The download needs an internet connection. Check your connection and try again.</string>
     <string name="maps_error_provider">The map service is unavailable right now. Try again in a moment.</string>
     <string name="maps_error_dense">This area has too much road data for one download. Try a nearby area.</string>
-    <string name="maps_error_no_limits">The map source has no usable speed limits for this area. Try a nearby area.</string>
+    <string name="maps_error_no_road_data">The map source has no usable road names or speed limits for this area. Try a nearby area.</string>
     <string name="maps_error_storage">The map could not be saved. Check available storage and try again.</string>
     <string name="maps_error_storage_limit">Remove a downloaded area to make room for another.</string>
     <string name="maps_error_invalid">This area is outside the limits of the map service.</string>

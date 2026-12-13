@@ -23,6 +23,27 @@ import org.junit.Test
 
 class DiscordActivityTest {
     @Test
+    fun roadSharingIsOptionalAndItsRevocationLeavesOtherFieldsAndTheDriveIntact() {
+        val drive = DriveState(shareMappedLimit = true).start(DriveMode.Live, 5_000, 10)
+            .withSpeedUpdate(SpeedUpdate.Reading(48, 50), roadName = "Lakeshore Drive")
+            .copy(music = MusicStatus.Playing("Song", "Artist"))
+        val privateFields = DiscordActivityFields.from(drive)
+        assertEquals("Lakeshore Drive", drive.currentRoadName)
+        assertNull(privateFields.roadName)
+
+        val sharing = drive.copy(shareRoadName = true)
+        val published = DiscordActivityFields.from(sharing)
+        assertEquals(privateFields.copy(roadName = "Lakeshore Drive"), published)
+        val turn = sharing.withSpeedUpdate(SpeedUpdate.Reading(48, 50), roadName = "Main Street")
+        assertEquals(published.copy(roadName = "Main Street"), DiscordActivityFields.from(turn))
+        assertFalse(published.hasRevokedField(turn))
+        assertTrue(published.hasRevokedField(drive))
+        assertTrue(published.hasRevokedField(sharing.withSpeedUpdate(SpeedUpdate.WaitingForFix)))
+        assertEquals(sharing.startedAtEpochSeconds, turn.startedAtEpochSeconds)
+        assertNull(sharing.stop().currentRoadName)
+    }
+
+    @Test
     fun clipsTextAtACompleteUtf8Character() {
         assertEquals("a".repeat(128), "a".repeat(130).limitDiscordText())
         assertEquals("a".repeat(124) + "🎵", ("a".repeat(124) + "🎵x").limitDiscordText())

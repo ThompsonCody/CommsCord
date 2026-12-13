@@ -3,6 +3,7 @@ package com.overdrive.app.maps
 import android.util.JsonReader
 import android.util.JsonToken
 import android.util.Log
+import com.overdrive.app.location.ROAD_PACK_VERSION
 import com.overdrive.app.location.RoadIndex
 import com.overdrive.app.location.readRoadPack
 import java.io.FilterInputStream
@@ -61,7 +62,7 @@ internal suspend fun downloadRoadPack(place: MapPlace): DownloadedRoadPack = wit
                     reason = error.reason
                     break
                 }
-                if (error.reason == MapDownloadError.NoMappedLimits) throw error
+                if (error.reason == MapDownloadError.NoRoadData) throw error
                 if (error.retrySmaller) smallerAreaEndpoints += endpoint
                 if (error.reason == MapDownloadError.ProviderUnavailable) reason = error.reason
             }
@@ -77,10 +78,10 @@ internal suspend fun fetchLiveRoadIndex(bounds: DownloadBounds): RoadIndex = wit
     val pack = try {
         fetchPack(OVERPASS_ENDPOINTS.first(), bounds, LIVE_SPAN_KM, { ensureActive() }, live = true)
     } catch (error: MapDownloadFailure) {
-        if (error.reason == MapDownloadError.NoMappedLimits) throw error
+        if (error.reason == MapDownloadError.NoRoadData) throw error
         fetchPack(OVERPASS_ENDPOINTS.last(), bounds, LIVE_SPAN_KM, { ensureActive() }, live = true)
     }
-    readRoadPack("commscord-roads-v1\t${pack.bounds.header}\n${pack.rows}".reader())
+    readRoadPack("$ROAD_PACK_VERSION\t${pack.bounds.header}\n${pack.rows}".reader())
 }
 private suspend fun fetchPack(
     endpoint: String,
@@ -167,7 +168,7 @@ private fun readOverpass(
     val rows = StringBuilder()
     var snapshot: String? = null
     var segments = 0
-    var hasMappedLimit = false
+    var hasRoadData = false
     var readElements = false
     reader.beginObject()
     while (reader.hasNext()) {
@@ -178,6 +179,7 @@ private fun readOverpass(
                     checkActive()
                     val way = readWay(reader)
                     val limits = limitsForTags(way.tags)
+                    val roadName = nameForRoadTags(way.tags)
                     for (position in 1 until way.geometry.size) {
                         val start = way.geometry[position - 1] ?: continue
                         val end = way.geometry[position] ?: continue
@@ -185,8 +187,9 @@ private fun readOverpass(
                         if (segments++ >= MAX_ROAD_SEGMENTS) throw MapDownloadFailure(MapDownloadError.AreaTooDense)
                         rows.append(edge.first.latitude).append('\t').append(edge.first.longitude).append('\t')
                             .append(edge.second.latitude).append('\t').append(edge.second.longitude).append('\t')
-                            .append(limits.forward).append('\t').append(limits.backward).append('\n')
-                        hasMappedLimit = hasMappedLimit || limits.forward > 0 || limits.backward > 0
+                            .append(limits.forward).append('\t').append(limits.backward).append('\t')
+                            .append(roadName.orEmpty()).append('\n')
+                        hasRoadData = hasRoadData || limits.forward > 0 || limits.backward > 0 || roadName != null
                     }
                 }
                 reader.endArray()
@@ -216,7 +219,7 @@ private fun readOverpass(
     if (!readElements || reader.peek() != JsonToken.END_DOCUMENT) {
         throw MapDownloadFailure(MapDownloadError.ProviderUnavailable)
     }
-    if (!hasMappedLimit) throw MapDownloadFailure(MapDownloadError.NoMappedLimits)
+    if (!hasRoadData) throw MapDownloadFailure(MapDownloadError.NoRoadData)
     return DownloadedRoadPack(bounds, spanKm, rows, snapshot)
 }
 
@@ -230,7 +233,7 @@ private fun readWay(reader: JsonReader): DownloadWay {
                 reader.beginObject()
                 while (reader.hasNext()) {
                     val key = reader.nextName()
-                    if (key == "highway" || key.startsWith("oneway") || key.startsWith("maxspeed") || key == "junction") {
+                    if (key in ROAD_TAGS || key.startsWith("oneway") || key.startsWith("maxspeed")) {
                         tags[key] = reader.nextString()
                     } else {
                         reader.skipValue()
@@ -318,6 +321,13 @@ internal data class DownloadBounds(val south: Double, val west: Double, val nort
 
 internal data class DirectionalLimits(val forward: Int, val backward: Int)
 
+internal fun nameForRoadTags(tags: Map<String, String>): String? {
+    fun clean(value: String?): String? = value?.replace(ROAD_NAME_WHITESPACE, " ")?.trim()
+        ?.takeIf { it.length in 1..160 }
+
+    return clean(tags["name"]) ?: clean(tags["ref"]?.substringBefore(';'))
+}
+
 internal fun limitsForTags(tags: Map<String, String>): DirectionalLimits {
     val oneway = tags["oneway"]
     val forwardOnly = oneway in listOf("yes", "true", "1") ||
@@ -360,6 +370,8 @@ private const val DENSE_CITY_SPAN_KM = 8
 private const val MAX_RESPONSE_BYTES = 18L * 1024 * 1024
 private const val MAX_ROAD_SEGMENTS = 60_000
 private const val DRIVABLE_ROADS = "^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|living_street|track|road|busway|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"
+private val ROAD_TAGS = setOf("highway", "junction", "name", "ref")
+private val ROAD_NAME_WHITESPACE = Regex("[\\p{Z}\\p{Cc}]+")
 private val NUMERIC_SPEED = Regex("(\\d{1,3})(?:\\s*(km/h|kph|mph))?", RegexOption.IGNORE_CASE)
 private val VARIABLE_LIMIT_TAG = Regex("(^|:)(conditional|variable|lanes|seasonal)(:|$)")
 private val SNAPSHOT_FORMAT = Regex("[0-9T:Z.+-]{10,35}")

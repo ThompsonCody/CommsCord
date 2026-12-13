@@ -13,5 +13,6 @@ Install the supplied APK on an Android 8.0 or newer phone. To transfer it withou
 
 1. Tap **Start drive & share to Discord** while parked. Allow precise location while using the app and allow notifications to see the **End drive** action outside CommsCord.
 2. CommsCord requests nearby road data from an OpenStreetMap provider during the drive. A limit appears after two fresh GPS fixes agree. Turn on **Mapped speed limit** to share it. Use **Settings → Offline maps** to save a fallback before a drive with poor reception.
+   **Current road** keeps the last confirmed name through brief uncertainty at an intersection. Turn on **Share road name** to include it on Discord. Refresh older saved maps to use names offline.
 3. To add music, start playback in your music app, open **Settings → Track detection**, and grant **Notification access**. Turn on **Current track** on the Live screen.
 4. For Discord publishing, sign in to the Discord Android app on the same phone and enable activity sharing there. Check your profile from a second account during a live drive and again after switching apps. Use **End drive** in the app or notification when finished. See the [Discord checkpoint](discord-alpha-checkpoint.md) for setup.

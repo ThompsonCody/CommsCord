@@ -13,7 +13,7 @@ internal class RoadLimitMatcher(private val index: RoadIndex) {
     private var headingAnchor: RoadFix? = null
     private var previousLimit: Int? = null
 
-    fun update(fix: RoadFix): Int? {
+    fun update(fix: RoadFix, previousRoad: String? = null): RoadMatch? {
         if (fix.accuracyMeters !in 0.0..MAX_POSITION_ERROR_METERS) {
             reset()
             return null
@@ -26,11 +26,12 @@ internal class RoadLimitMatcher(private val index: RoadIndex) {
         }
 
         val heading = fix.headingDegrees ?: courseFromRecentMovement(fix)
-        val limit = index.mappedLimit(fix.point, fix.accuracyMeters, heading)
+        val match = index.match(fix.point, fix.accuracyMeters, heading, previousRoad)
+        val limit = match?.limitKmh
         val confirmed = limit?.takeIf { it == previousLimit }
         previousLimit = limit
         previousFix = fix
-        return confirmed
+        return match?.copy(limitKmh = confirmed)
     }
 
     fun reset() {

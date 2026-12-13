@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-alpha.15
+
+Android version code 18.
+
+- Show the current road on Live. Keep it through brief uncertainty at intersections and switch after a new road is confirmed.
+- Add opt-in road-name sharing on Discord and include road names in new offline downloads.
+
 ## 0.3.0-alpha.14
 
 Android version code 17.

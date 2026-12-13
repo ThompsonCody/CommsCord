@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
                                 onSpeedChanged = drive::setSpeed,
                                 onShareSpeedChanged = drive::setShareSpeed,
                                 onShareMappedLimitChanged = drive::setShareMappedLimit,
+                                onShareRoadNameChanged = drive::setShareRoadName,
                                 onShareMusicChanged = drive::setShareMusic,
                                 onEnableSpeed = ::requestSpeedLocation,
                                 onLocationSettings = ::openLocationSettings,

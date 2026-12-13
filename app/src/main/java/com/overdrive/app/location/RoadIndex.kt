@@ -26,10 +26,14 @@ internal data class RoadSegment(
     val forwardLimitKmh: Int?,
     val backwardLimitKmh: Int?,
     val direction: RoadDirection = RoadDirection.Both,
+    val roadName: String? = null,
 )
+
+internal data class RoadMatch(val limitKmh: Int?, val roadName: String?, val previousRoadPlausible: Boolean = false)
 
 /** A nearby road without limit data still counts as a candidate when deciding if a match is clear. */
 internal class RoadIndex(private val bounds: MapBounds, segments: List<RoadSegment>) {
+    val hasRoadNames = segments.any { it.roadName != null }
     private val cells = buildMap<Long, MutableList<RoadSegment>> {
         for (segment in segments) {
             val rows = cellsBetween(segment.start.latitude, segment.end.latitude)
@@ -42,7 +46,12 @@ internal class RoadIndex(private val bounds: MapBounds, segments: List<RoadSegme
         }
     }
 
-    fun mappedLimit(point: RoadPoint, accuracyMeters: Double, headingDegrees: Double?): Int? {
+    fun match(
+        point: RoadPoint,
+        accuracyMeters: Double,
+        headingDegrees: Double?,
+        previousRoad: String? = null,
+    ): RoadMatch? {
         if (accuracyMeters !in 0.0..MAX_POSITION_ERROR_METERS || !bounds.containsWithMargin(point, PACK_EDGE_MARGIN)) {
             return null
         }
@@ -53,11 +62,13 @@ internal class RoadIndex(private val bounds: MapBounds, segments: List<RoadSegme
         }
         val closest = candidates.minByOrNull { it.distanceMeters } ?: return null
         if (closest.distanceMeters > max(12.0, accuracyMeters * 1.25)) return null
-        val limit = closest.limitKmh ?: return null
         val ambiguityDistance = closest.distanceMeters + max(9.0, accuracyMeters)
-        return limit.takeUnless {
-            candidates.any { it.distanceMeters <= ambiguityDistance && it.limitKmh != limit }
-        }
+        val alternatives = candidates.filter { it.distanceMeters <= ambiguityDistance }
+        return RoadMatch(
+            limitKmh = closest.limitKmh.takeUnless { limit -> alternatives.any { it.limitKmh != limit } },
+            roadName = closest.roadName.takeUnless { name -> alternatives.any { it.roadName != name } },
+            previousRoadPlausible = previousRoad != null && alternatives.any { it.roadName == previousRoad },
+        )
     }
 
     private fun nearbySegments(point: RoadPoint, radiusMeters: Double): Set<RoadSegment> {
@@ -73,7 +84,7 @@ internal class RoadIndex(private val bounds: MapBounds, segments: List<RoadSegme
     }
 }
 
-private data class RoadCandidate(val distanceMeters: Double, val limitKmh: Int?)
+private data class RoadCandidate(val distanceMeters: Double, val limitKmh: Int?, val roadName: String?)
 
 private fun RoadSegment.candidate(point: RoadPoint, heading: Double?): RoadCandidate? {
     val startOffset = offsetMeters(point, start)
@@ -91,7 +102,7 @@ private fun RoadSegment.candidate(point: RoadPoint, heading: Double?): RoadCandi
             RoadDirection.Backward -> backwardLimitKmh
             RoadDirection.Both -> forwardLimitKmh?.takeIf { it == backwardLimitKmh }
         }
-        return RoadCandidate(distance, limit)
+        return RoadCandidate(distance, limit, roadName)
     }
 
     val forwardHeading = edge.headingDegrees()
@@ -100,7 +111,7 @@ private fun RoadSegment.candidate(point: RoadPoint, heading: Double?): RoadCandi
         direction != RoadDirection.Forward && headingsAgree(heading, (forwardHeading + 180.0) % 360.0) -> backwardLimitKmh
         else -> return null
     }
-    return RoadCandidate(distance, limit)
+    return RoadCandidate(distance, limit, roadName)
 }
 
 internal data class Offset(val east: Double, val north: Double) {

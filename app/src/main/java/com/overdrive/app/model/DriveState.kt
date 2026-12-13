@@ -24,6 +24,8 @@ data class DriveState(
     val region: String? = null,
     val cachedScene: CachedScene? = null,
     val sceneStatus: SceneStatus = SceneStatus.Idle,
+    val shareRoadName: Boolean = false,
+    private val liveRoadName: String? = null,
 ) {
     val isActive: Boolean get() = mode != null
     val speedKmh: Int?
@@ -46,6 +48,13 @@ data class DriveState(
         }
     val presenceSpeedKmh: Int? get() = speedKmh?.takeIf { shareSpeed }
     val presenceMappedLimitKmh: Int? get() = mappedLimitKmh?.takeIf { shareMappedLimit }
+    val currentRoadName: String?
+        get() = when (mode) {
+            DriveMode.Live -> liveRoadName
+            DriveMode.Demo -> "Lakeshore Drive"
+            null -> null
+        }
+    val presenceRoadName: String? get() = currentRoadName?.takeIf { shareRoadName }
     val presenceTrack: MusicStatus.Playing? get() = track?.takeIf { shareMusic }
     internal val sceneKey: SceneKey?
         get() {
@@ -68,8 +77,9 @@ data class DriveState(
         PresenceArtwork.MyCar -> carArtwork
     }
 
-    internal fun withSpeedUpdate(update: SpeedUpdate): DriveState = copy(
+    internal fun withSpeedUpdate(update: SpeedUpdate, roadName: String? = null): DriveState = copy(
         gps = update,
+        liveRoadName = roadName,
         region = when {
             mode != DriveMode.Live || update == SpeedUpdate.PermissionRequired ||
                 update == SpeedUpdate.LocationOff || update == SpeedUpdate.Unavailable -> null
@@ -95,7 +105,11 @@ data class DriveState(
         sceneStatus = SceneStatus.Idle,
     )
 
-    fun clearLiveInputs(): DriveState = copy(gps = SpeedUpdate.WaitingForFix, music = MusicStatus.Unavailable)
+    fun clearLiveInputs(): DriveState = copy(
+        gps = SpeedUpdate.WaitingForFix,
+        music = MusicStatus.Unavailable,
+        liveRoadName = null,
+    )
 
     fun tick(nowMillis: Long): DriveState {
         val start = startedAtMillis ?: return this

@@ -20,6 +20,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -40,44 +41,70 @@ sealed interface SpeedUpdate {
     ) : SpeedUpdate
 }
 
+internal data class DriveLocationUpdate(val speed: SpeedUpdate, val roadName: String?)
+
 class AndroidSpeedSource internal constructor(context: Context, private val roadMaps: AndroidRoadMaps) {
     private val appContext = context.applicationContext
 
     // Collect only during a foreground drive session. Cancelling removes the GPS listener.
     @OptIn(ExperimentalCoroutinesApi::class)
-    internal fun updates(lastRegion: String?): Flow<SpeedUpdate> = flow {
+    internal fun updates(lastRegion: String?): Flow<DriveLocationUpdate> = flow {
         coroutineScope { emitAll(observeFixes(LiveRoadLookup(this), lastRegion)) }
     }.flowOn(Dispatchers.Default).distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun observeFixes(liveRoads: LiveRoadLookup, lastRegion: String?): Flow<SpeedUpdate> = flow {
+    private fun observeFixes(liveRoads: LiveRoadLookup, lastRegion: String?): Flow<DriveLocationUpdate> = flow {
         val matchers = mutableMapOf<RoadIndex, RoadLimitMatcher>()
+        val road = CurrentRoadTracker()
         emitAll(gpsEvents(lastRegion).transformLatest { event ->
             when (event) {
                 is GpsEvent.Status -> {
                     matchers.clear()
-                    emit(event.update)
+                    if (event.update == SpeedUpdate.WaitingForFix) road.forgetCandidate() else road.reset()
+                    emitReadings(event.update, road)
                 }
                 is GpsEvent.Fix -> {
-                    val limit = event.position?.let { position ->
+                    val matches = event.position?.let { position ->
                         val indexes = liveRoads.indexFor(position.point)?.let(::listOf)
                             ?: roadMaps.roadIndexes(position.point)
+                        val previousRoad = road.current(position.elapsedMillis)?.name
                         matchers.keys.retainAll(indexes.toSet())
-                        indexes.map { index -> matchers.getOrPut(index) { RoadLimitMatcher(index) }.update(position) }
-                            .distinct().singleOrNull()
+                        indexes.associateWith { index ->
+                            matchers.getOrPut(index) { RoadLimitMatcher(index) }.update(position, previousRoad)
+                        }
                     }
-                    if (event.position == null) matchers.clear()
-
-                    val remainingMillis = event.expiresAtMillis - SystemClock.elapsedRealtime()
-                    if (remainingMillis > 0) {
-                        emit(SpeedUpdate.Reading(event.kmh, limit, event.region))
-                        delay(remainingMillis)
+                    val position = event.position
+                    if (position != null && event.expiresAtMillis > SystemClock.elapsedRealtime()) {
+                        val namedMatches = matches.orEmpty().filterKeys(RoadIndex::hasRoadNames).values
+                        val roadName = namedMatches.map { it?.roadName }.distinct().singleOrNull()
+                        road.addFix(position, roadName, namedMatches.any { it?.previousRoadPlausible == true })
+                    } else {
+                        matchers.clear()
+                        road.forgetCandidate()
                     }
-                    matchers.clear()
-                    emit(SpeedUpdate.WaitingForFix)
+                    val limit = matches?.values?.map { it?.limitKmh }?.distinct()?.singleOrNull()
+                    emitReadings(SpeedUpdate.Reading(event.kmh, limit, event.region), road, event.expiresAtMillis)
                 }
             }
         })
+    }
+
+    // Speed keeps its existing freshness window. The confirmed road has a longer hold
+    // and must still expire if the device stops sending fixes altogether.
+    private suspend fun FlowCollector<DriveLocationUpdate>.emitReadings(
+        speed: SpeedUpdate,
+        road: CurrentRoadTracker,
+        speedExpiresAt: Long? = null,
+    ) {
+        while (true) {
+            val now = SystemClock.elapsedRealtime()
+            val speedExpiry = speedExpiresAt?.takeIf { it > now }
+            val currentSpeed = if (speedExpiresAt == null || speedExpiry != null) speed else SpeedUpdate.WaitingForFix
+            val currentRoad = road.current(now)
+            emit(DriveLocationUpdate(currentSpeed, currentRoad?.name))
+            val nextExpiry = listOfNotNull(speedExpiry, currentRoad?.expiresAtMillis).minOrNull() ?: return
+            delay((nextExpiry - SystemClock.elapsedRealtime()).coerceAtLeast(1))
+        }
     }
 
     private fun gpsEvents(lastRegion: String?): Flow<GpsEvent> = callbackFlow {
@@ -99,7 +126,7 @@ class AndroidSpeedSource internal constructor(context: Context, private val road
         val regions = SceneRegionTracker(lastRegion)
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
-                // The fix stays inside this adapter. UI state receives metrics and a coarse artwork choice.
+                // The exact fix stays here. UI state receives metrics, a road label, and a coarse artwork choice.
                 val observedAtMillis = location.elapsedRealtimeNanos / 1_000_000
                 val ageMillis = SystemClock.elapsedRealtime() - observedAtMillis
                 val metersPerSecond = location.speed.takeIf { location.hasSpeed() }

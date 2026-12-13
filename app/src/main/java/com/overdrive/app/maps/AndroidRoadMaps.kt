@@ -1,6 +1,7 @@
 package com.overdrive.app.maps
 
 import android.content.Context
+import com.overdrive.app.location.ROAD_PACK_VERSION
 import com.overdrive.app.location.RoadIndex
 import com.overdrive.app.location.RoadPoint
 import com.overdrive.app.location.readRoadPack
@@ -46,7 +47,7 @@ data class OfflineMap(
 )
 
 enum class MapDownloadError {
-    Network, ProviderUnavailable, AreaTooDense, NoMappedLimits, Storage, TooManyMaps, InvalidArea,
+    Network, ProviderUnavailable, AreaTooDense, NoRoadData, Storage, TooManyMaps, InvalidArea,
 }
 
 data class MapLibraryState(
@@ -230,7 +231,7 @@ internal class AndroidRoadMaps(context: Context) {
                     writer.appendLine("$METADATA_PREFIX$metadata")
                     writer.appendLine("# OpenStreetMap contributors | ODbL 1.0 | https://www.openstreetmap.org/copyright")
                     writer.appendLine("# OpenStreetMap snapshot ${pack.snapshot.orEmpty()}")
-                    writer.appendLine("commscord-roads-v1\t${pack.bounds.header}")
+                    writer.appendLine("$ROAD_PACK_VERSION\t${pack.bounds.header}")
                     writer.append(pack.rows)
                 }
                 output.fd.sync()

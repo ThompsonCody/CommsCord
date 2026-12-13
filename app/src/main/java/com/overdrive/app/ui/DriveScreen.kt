@@ -75,6 +75,7 @@ internal fun DriveScreen(
     onSpeedChanged: (Int) -> Unit,
     onShareSpeedChanged: (Boolean) -> Unit,
     onShareMappedLimitChanged: (Boolean) -> Unit,
+    onShareRoadNameChanged: (Boolean) -> Unit,
     onShareMusicChanged: (Boolean) -> Unit,
     onEnableSpeed: () -> Unit,
     onLocationSettings: () -> Unit,
@@ -89,6 +90,17 @@ internal fun DriveScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         DiscordPreview(state, discordStatus)
+        if (state.isActive) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                CommsCordLabel(R.string.current_road)
+                Text(
+                    state.currentRoadName ?: stringResource(R.string.road_name_unavailable),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (state.mode == DriveMode.Live && state.currentRoadName != null) RoadMapAttribution()
+            }
+        }
         Column {
             CommsCordLabel(R.string.activity_fields, Modifier.padding(bottom = 4.dp))
             SharingOption(R.string.share_speed, state.shareSpeed, onShareSpeedChanged)
@@ -107,6 +119,8 @@ internal fun DriveScreen(
                     )
                 }
             }
+            HorizontalDivider(color = CommsCordLine)
+            SharingOption(R.string.share_road_name, state.shareRoadName, onShareRoadNameChanged)
             HorizontalDivider(color = CommsCordLine)
             SharingOption(R.string.share_music, state.shareMusic, onShareMusicChanged)
             if (state.shareMusic && state.mode != DriveMode.Demo) {
@@ -217,7 +231,7 @@ private fun DriveMetrics(
             } else if (state.gps is SpeedUpdate.Reading) {
                 SupportingText(R.string.mapped_limit_unavailable)
             }
-            if (state.mode == DriveMode.Live && mappedLimit != null) {
+            if (state.mode == DriveMode.Live && mappedLimit != null && state.currentRoadName == null) {
                 RoadMapAttribution()
             }
             if (state.mode == DriveMode.Demo) {
@@ -441,6 +455,7 @@ private fun DriveScreenPreview() {
             onSpeedChanged = {},
             onShareSpeedChanged = {},
             onShareMappedLimitChanged = {},
+            onShareRoadNameChanged = {},
             onShareMusicChanged = {},
             onEnableSpeed = {},
             onLocationSettings = {},

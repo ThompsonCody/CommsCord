@@ -77,7 +77,9 @@ internal class DriveSession(
                         launch {
                             locationPermissionRevision.collectLatest {
                                 speedSource.updates(state.value.region).collect { update ->
-                                    mutableState.update { if (it.startedAtMillis == session) it.withSpeedUpdate(update) else it }
+                                    mutableState.update {
+                                        if (it.startedAtMillis == session) it.withSpeedUpdate(update.speed, update.roadName) else it
+                                    }
                                 }
                             }
                         }
@@ -113,6 +115,10 @@ internal class DriveSession(
 
     fun setShareMappedLimit(share: Boolean) {
         mutableState.update { it.copy(shareMappedLimit = share) }
+    }
+
+    fun setShareRoadName(share: Boolean) {
+        mutableState.update { it.copy(shareRoadName = share) }
     }
 
     fun setShareMusic(share: Boolean) {

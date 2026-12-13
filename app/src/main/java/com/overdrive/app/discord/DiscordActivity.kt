@@ -21,7 +21,8 @@ internal data class DiscordActivity(
 /** The requested card, shared by the activity preview and the live Discord publisher. */
 internal fun Resources.formatDiscordActivity(drive: DriveState): DiscordActivity = DiscordActivity(
     name = getString(R.string.app_name),
-    details = discordDriveDetails(drive.presenceSpeedKmh, drive.presenceMappedLimitKmh).limitDiscordText(),
+    details = discordDriveDetails(drive.presenceSpeedKmh, drive.presenceMappedLimitKmh, drive.presenceRoadName)
+        .limitDiscordText(),
     track = drive.presenceTrack?.let { discordTrack(it).limitDiscordText() },
     artwork = drive.presenceArtwork,
     startedAtEpochSeconds = drive.discordPublishStartEpochSeconds,
@@ -30,11 +31,15 @@ internal fun Resources.formatDiscordActivity(drive: DriveState): DiscordActivity
     elapsedLabel = if (drive.isActive) getString(R.string.elapsed, formatDuration(drive.elapsedSeconds)) else null,
 )
 
-internal fun Resources.discordDriveDetails(speed: Int?, limit: Int?): String = when {
-    speed != null && limit != null -> getString(R.string.driving_speed_and_limit, speed, limit)
-    speed != null -> getString(R.string.driving_speed, speed)
-    limit != null -> getString(R.string.on_the_road_with_limit, limit)
-    else -> getString(R.string.on_the_road)
+private fun Resources.discordDriveDetails(speed: Int?, limit: Int?, roadName: String?): String {
+    val details = when {
+        speed != null && limit != null -> getString(R.string.driving_speed_and_limit, speed, limit)
+        speed != null -> getString(R.string.driving_speed, speed)
+        limit != null -> getString(R.string.on_the_road_with_limit, limit)
+        roadName != null -> return getString(R.string.driving_on_road, roadName)
+        else -> getString(R.string.on_the_road)
+    }
+    return if (roadName == null) details else getString(R.string.driving_details_with_road, details, roadName)
 }
 
 internal fun Resources.discordTrack(track: MusicStatus.Playing): String =

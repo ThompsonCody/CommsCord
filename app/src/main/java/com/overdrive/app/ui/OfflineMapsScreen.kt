@@ -183,7 +183,7 @@ private fun mapErrorText(error: MapDownloadError): Int = when (error) {
     MapDownloadError.Network -> R.string.maps_error_network
     MapDownloadError.ProviderUnavailable -> R.string.maps_error_provider
     MapDownloadError.AreaTooDense -> R.string.maps_error_dense
-    MapDownloadError.NoMappedLimits -> R.string.maps_error_no_limits
+    MapDownloadError.NoRoadData -> R.string.maps_error_no_road_data
     MapDownloadError.Storage -> R.string.maps_error_storage
     MapDownloadError.TooManyMaps -> R.string.maps_error_storage_limit
     MapDownloadError.InvalidArea -> R.string.maps_error_invalid

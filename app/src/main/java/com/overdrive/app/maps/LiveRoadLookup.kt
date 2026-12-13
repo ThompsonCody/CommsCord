@@ -36,7 +36,7 @@ internal class LiveRoadLookup(private val scope: CoroutineScope) {
                 try {
                     latest.value = Area(bounds, fetchLiveRoadIndex(bounds), SystemClock.elapsedRealtime() + 600_000)
                 } catch (error: MapDownloadFailure) {
-                    if (error.reason == MapDownloadError.NoMappedLimits) {
+                    if (error.reason == MapDownloadError.NoRoadData) {
                         latest.value = Area(bounds, null, SystemClock.elapsedRealtime() + 600_000)
                     }
                     nextRequestAt.value = SystemClock.elapsedRealtime() + 30_000

@@ -127,18 +127,24 @@ internal class DiscordPresence(
 internal data class DiscordActivityFields(
     val speedKmh: Int?,
     val mappedLimitKmh: Int?,
+    val roadName: String?,
     val track: MusicStatus.Playing?,
     val artwork: String,
 ) {
     fun hasRevokedField(drive: DriveState): Boolean =
         (speedKmh != null && !drive.shareSpeed) ||
             (mappedLimitKmh != null && !drive.shareMappedLimit) ||
+            (roadName != null && drive.presenceRoadName == null) ||
             (track != null && !drive.shareMusic)
 
     companion object {
         fun from(drive: DriveState) =
             DiscordActivityFields(
-                drive.presenceSpeedKmh, drive.presenceMappedLimitKmh, drive.presenceTrack, drive.presenceArtwork.discordImage,
+                speedKmh = drive.presenceSpeedKmh,
+                mappedLimitKmh = drive.presenceMappedLimitKmh,
+                roadName = drive.presenceRoadName,
+                track = drive.presenceTrack,
+                artwork = drive.presenceArtwork.discordImage,
             )
     }
 }

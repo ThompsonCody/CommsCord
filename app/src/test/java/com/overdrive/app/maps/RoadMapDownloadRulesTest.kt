@@ -8,6 +8,13 @@ import org.junit.Test
 
 class RoadMapDownloadRulesTest {
     @Test
+    fun streetNameTakesPriorityOverRouteNumberAndCanBeStoredInAPackRow() {
+        assertEquals("Chemin des Érables", nameForRoadTags(mapOf("name" to " Chemin des\tÉrables\n", "ref" to "QC 132")))
+        assertEquals("BC 1", nameForRoadTags(mapOf("name" to "  ", "ref" to "BC 1;BC 97")))
+        assertNull(nameForRoadTags(mapOf("maxspeed" to "60")))
+    }
+
+    @Test
     fun explicitDirectionalLimitsAndOneWayTagsAreRetained() {
         assertEquals(DirectionalLimits(80, 50), limitsForTags(mapOf("maxspeed" to "50", "maxspeed:forward" to "50 mph")))
         assertEquals(DirectionalLimits(-1, 55), limitsForTags(mapOf("oneway" to "-1", "maxspeed" to "55 km/h")))
