@@ -34,19 +34,24 @@ internal class DriveSession(
 ) {
     private val mutableState = MutableStateFlow(
         artworkStore.restore().let { initial ->
-            if (discordPresence.status.value == DiscordPresenceStatus.Unavailable) initial
+            if (discordPresence.status.value.status == DiscordPresenceStatus.Unavailable) initial
             else initial.copy(shareSpeed = false, shareMusic = false)
         },
     )
     val state = mutableState.asStateFlow()
     internal val discordStatus = discordPresence.status
     private var timer: Job? = null
+    private var beforeDemo: DriveState? = null
     private val locationPermissionRevision = MutableStateFlow(0)
 
     fun start(mode: DriveMode) {
         if (state.value.isActive) return
-        mutableState.update {
-            it.start(mode, SystemClock.elapsedRealtime(), System.currentTimeMillis() / 1_000)
+        val initial = state.value
+        mutableState.value = if (mode == DriveMode.Demo) {
+            beforeDemo = initial
+            initial.startDemo(SystemClock.elapsedRealtime())
+        } else {
+            initial.start(mode, SystemClock.elapsedRealtime(), System.currentTimeMillis() / 1_000)
         }
         timer = scope.launch {
             while (isActive) {
@@ -102,7 +107,9 @@ internal class DriveSession(
     fun stop() {
         timer?.cancel()
         timer = null
-        mutableState.update { it.stop() }
+        val previous = beforeDemo
+        mutableState.update { if (previous != null) it.finishDemo(previous) else it.stop() }
+        beforeDemo = null
     }
 
     fun setSpeed(speed: Int) {

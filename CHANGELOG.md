@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0-alpha.16
+
+Android version code 19.
+
+- Bring the website’s Passenger Seat illustration to Live, Artwork, and Settings. Use a navigation rail and two panes when the window has room.
+- Start live drives in Glance view. Expand the fields to change the card, and end a drive from any main tab.
+- Distinguish pending changes, removal requests, missed updates, and Discord acceptance. Tap the status for details.
+- Show elapsed time and publishing status in the ongoing notification without road names, readings, or music.
+- Explain first-drive access, isolate demo sharing switches, and reset road sharing after every live drive.
+
 ## 0.3.0-alpha.15
 
 Android version code 18.

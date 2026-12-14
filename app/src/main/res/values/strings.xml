@@ -3,9 +3,6 @@
     <string name="live_tab">Live</string>
     <string name="settings_tab">Settings</string>
     <string name="device_readings">Device readings</string>
-    <string name="device_readings_expanded">Expanded</string>
-    <string name="device_readings_collapsed">Collapsed</string>
-    <string name="device_readings_disclosure" translatable="false">▸</string>
     <string name="speed">Speed</string>
     <string name="speed_value">%1$d</string>
     <string name="speed_missing">—</string>
@@ -30,14 +27,13 @@
     <string name="mapped_limit_waiting_for_location">Waiting for a location fix to match a road.</string>
     <string name="road_map_credit">© OpenStreetMap contributors</string>
     <string name="elapsed">%1$s elapsed</string>
-    <string name="activity_fields">Include on Discord card</string>
+    <string name="activity_fields">Include on Discord</string>
     <string name="drive_channel">Active drive</string>
-    <string name="drive_notification_title">CommsCord drive active</string>
-    <string name="drive_notification_detail">Tap to return to your drive.</string>
+    <string name="drive_notification_title">Drive active</string>
     <string name="drive_start_failed">Open CommsCord with Location on and allow precise location to start a drive.</string>
-    <string name="share_speed">Current speed</string>
-    <string name="share_mapped_limit">Mapped speed limit</string>
-    <string name="share_road_name">Share road name</string>
+    <string name="share_speed">Speed</string>
+    <string name="share_mapped_limit">Mapped limit</string>
+    <string name="share_road_name">Road name</string>
     <string name="current_road">Current road</string>
     <string name="road_name_unavailable">Road name unavailable</string>
     <string name="share_music">Current track</string>
@@ -59,9 +55,8 @@
     <string name="discord_idle_detail">Start a drive to publish your activity.</string>
     <string name="discord_waiting">Waiting to send</string>
     <string name="discord_sending">Sending to Discord…</string>
-    <string name="discord_update_accepted">Discord accepted the update</string>
-    <string name="discord_update_failed">Couldn’t publish</string>
-    <string name="discord_failed">Check that Discord is installed and signed in on this phone.</string>
+    <string name="discord_update_accepted">Discord accepted</string>
+    <string name="discord_update_failed">Discord update failed</string>
     <string name="offline_maps">Offline maps</string>
     <string name="maps_back">Back to Settings</string>
     <string name="maps_intro">Download a map before driving. Most downloads cover about 20 × 20 km. Dense areas may cover less. Speed limits are looked up on your phone.</string>

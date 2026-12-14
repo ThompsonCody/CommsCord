@@ -4,10 +4,7 @@
     <string name="settings_discord_visibility_detail">CommsCord uses the Discord app already signed in on this phone. To show drives to friends, enable activity sharing in Discord.</string>
     <string name="settings_device_setup">Device setup</string>
     <string name="settings_track_detection">Track detection</string>
-    <string name="settings_track_detail">Manage notification access for song titles and artists.</string>
     <string name="settings_device_location">Device location</string>
-    <string name="settings_location_detail">Open Android location settings for drive readings.</string>
-    <string name="settings_permissions_detail">Manage location and notifications for CommsCord.</string>
     <string name="settings_road_data">Road data</string>
-    <string name="settings_offline_maps_detail">Download or remove areas for offline speed limits.</string>
+    <string name="settings_offline_maps_detail">Save road names and speed limits for offline use.</string>
 </resources>

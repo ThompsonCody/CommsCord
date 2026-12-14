@@ -21,6 +21,7 @@ internal val CommsCordCutCorners = CutCornerShape(topStart = 9.dp, bottomEnd = 9
 
 @OptIn(ExperimentalTextApi::class)
 internal val CommsCordGeist = FontFamily(
+    Font(R.font.geist, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
     Font(R.font.geist, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
     Font(R.font.geist, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
     Font(R.font.geist, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
@@ -30,6 +31,10 @@ internal val CommsCordMono = FontFamily(Font(R.font.ibm_plex_mono_semibold, Font
 
 private val DefaultTypography = Typography()
 private val CommsCordTypography = DefaultTypography.copy(
+    bodyMedium = DefaultTypography.bodyMedium.copy(fontFamily = CommsCordGeist),
+    bodySmall = DefaultTypography.bodySmall.copy(fontFamily = CommsCordGeist),
+    labelLarge = DefaultTypography.labelLarge.copy(fontFamily = CommsCordGeist, fontWeight = FontWeight.SemiBold),
+    labelMedium = DefaultTypography.labelMedium.copy(fontFamily = CommsCordGeist, fontWeight = FontWeight.SemiBold),
     titleLarge = DefaultTypography.titleLarge.copy(fontFamily = CommsCordGeist, fontWeight = FontWeight.SemiBold),
     titleMedium = DefaultTypography.titleMedium.copy(fontFamily = CommsCordGeist),
     titleSmall = DefaultTypography.titleSmall.copy(fontFamily = CommsCordGeist),

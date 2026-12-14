@@ -20,7 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.draw.clip
+import com.overdrive.app.discord.DiscordDelivery
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -68,7 +71,8 @@ internal fun ArtworkScreen(
     drive: DriveState,
     studio: ArtworkStudio,
     onChoose: (PresenceArtwork, Boolean) -> Unit,
-    modifier: Modifier = Modifier,
+    delivery: DiscordDelivery,
+    wide: Boolean,
 ) {
     val editor by studio.state.collectAsStateWithLifecycle()
     var detail by rememberSaveable { mutableStateOf<PresenceArtwork?>(null) }
@@ -81,35 +85,25 @@ internal fun ArtworkScreen(
     }
     BackHandler(enabled = detail != null, onBack = back)
     val scroll = key(detail) { rememberScrollState() }
-    Column(
-        modifier = modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    ScreenBody(CommsCordTab.Artwork, drive.mode, wide, scroll = scroll) {
         detail?.let { choice ->
             TextButton(onClick = back) { Text(stringResource(R.string.artwork_back)) }
             CommsCordSectionLabel(choice.label)
         }
         when (detail) {
-            null -> {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        stringResource(R.string.artwork_tab),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        stringResource(R.string.artwork_picker_detail),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            null -> Panes(wide, first = {
+                DiscordPreview(drive, delivery)
                 CurrentArtwork(drive)
                 ArtworkProgress(editor)
-                CommsCordLabel(R.string.artwork_choice)
-                PresenceArtwork.entries.forEach { choice ->
-                    ArtworkChoice(choice, drive, editor.configured, onOpen = { detail = choice })
+            }, second = {
+                Column {
+                    CommsCordLabel(R.string.artwork_choice, Modifier.padding(vertical = 8.dp))
+                    PresenceArtwork.entries.forEach { choice ->
+                        ArtworkChoice(choice, drive, editor.configured, onOpen = { detail = choice })
+                        HorizontalDivider()
+                    }
                 }
-            }
+            })
             PresenceArtwork.CommsCord -> {
                 ArtworkProgress(editor)
                 ArtworkFrame(ArtworkImageRef.AppIcon)
@@ -138,31 +132,10 @@ private fun CurrentArtwork(drive: DriveState) {
         drive.artwork != PresenceArtwork.CommsCord -> R.string.artwork_custom_fallback
         else -> R.string.artwork_icon_current
     }
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = CommsCordCutCorners,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, CommsCordLine),
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            CommsCordLabel(R.string.artwork_current, color = CommsCordAmber)
-            Row(
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ArtworkImage(image, Modifier.size(62.dp), description = null)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(stringResource(image.label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    if (detail != null) Text(
-                        stringResource(detail),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
+    Text(
+        if (detail != null) stringResource(detail) else stringResource(image.label),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -181,12 +154,10 @@ private fun ArtworkChoice(artwork: PresenceArtwork, drive: DriveState, photoPubl
     Surface(
         onClick = onOpen,
         modifier = Modifier.fillMaxWidth().semantics { if (selected) stateDescription = selectedLabel },
-        shape = CommsCordCutCorners,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, if (selected) CommsCordAmber else CommsCordLine),
+        color = MaterialTheme.colorScheme.background,
     ) {
         Row(
-            Modifier.padding(10.dp),
+            Modifier.padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -194,8 +165,8 @@ private fun ArtworkChoice(artwork: PresenceArtwork, drive: DriveState, photoPubl
             val image = if (artwork == PresenceArtwork.RoadScene && saved == ArtworkImageRef.AppIcon) {
                 RegionalPhoto.forRegion("ca-bc-kamloops")?.image
             } else saved
-            if (image != null) ArtworkImage(image, Modifier.size(44.dp), description = null)
-            else Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+            if (image != null) ArtworkImage(image, Modifier.size(54.dp).clip(RoundedCornerShape(8.dp)), description = null)
+            else Box(Modifier.size(54.dp).clip(RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.artwork_add), style = MaterialTheme.typography.titleLarge, color = CommsCordCobalt)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -206,7 +177,7 @@ private fun ArtworkChoice(artwork: PresenceArtwork, drive: DriveState, photoPubl
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (selected) Text(stringResource(R.string.artwork_check), color = CommsCordAmber)
+            Symbol(if (selected) DriveIcon.Check else DriveIcon.Right, CommsCordCobalt)
         }
     }
 }

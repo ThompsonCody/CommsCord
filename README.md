@@ -6,9 +6,13 @@ An Android-first experiment in sharing real-world driving activity through Disco
 
 Start and end a manual session. With precise location enabled, the app reads speed from Android GPS. If the reading disappears or becomes unreliable, the activity preview falls back to **On the road**. Optional notification access lets the app read the title and artist from an active Android media session. You can also try a demo with sample data and no permissions.
 
-During a live drive, CommsCord automatically requests nearby road data and shows the mapped speed limit when two GPS readings agree on a confident road match. GPS speed still works where mapped limits are missing. **Mapped speed limit** is an opt-in field on the Discord card. Use **Settings → Offline maps** to save an area for use without a connection.
+During a live drive, CommsCord automatically requests nearby road data and shows the mapped speed limit when two GPS readings agree on a confident road match. GPS speed still works where mapped limits are missing. **Mapped limit** is an opt-in field on the Discord card. Use **Settings → Offline maps** to save an area for use without a connection.
 
-**Current road** shows the matched street name or route number and holds it through brief uncertainty, such as crossing an intersection. A turn updates it after repeated matches and movement along the new road. **Share road name** is off by default. Refresh older offline maps to add road names. Their speed limits continue to work.
+**Road name** shows the matched street name or route number and holds it through brief uncertainty, such as crossing an intersection. A turn updates it after repeated matches and movement along the new road. Road sharing starts off and resets when each live drive ends. Refresh older offline maps to add road names. Their speed limits continue to work.
+
+On a phone, Live opens a compact Glance view during a drive. Tap **Edit shared details** for the switches or **Device readings** for local data. Larger windows put the card and switches side by side. Demo switches stay separate from live sharing choices.
+
+The preview changes immediately. Tap the line below it to check delivery. Discord acceptance refers to a particular update. A newer card can still be waiting, and only Discord controls who sees it. Removing a field requests a clear before the next send. The notification shows the elapsed time and delivery status without showing the individual readings.
 
 In the Discord-enabled build, **Start drive & share to Discord** automatically publishes from the signed-in Discord Android app on the same phone. Speed, mapped limit, and song sharing are separate choices. Android keeps an explicitly started drive running with a foreground service, which can continue accessing GPS and media when you switch apps. Use **End drive** in the app or its ongoing notification to end it and request a Discord clear. The app stores no drive history.
 
@@ -59,6 +63,8 @@ Record the changes in [CHANGELOG.md](CHANGELOG.md), verify the build and tests, 
 | `location/RoadIndex.kt` and `location/RoadLimitMatcher.kt` | Match GPS fixes to nearby roads and publish a limit only after two readings agree |
 | `media/AndroidMusicSource.kt` | Reads title and artist from the active media session, if access was granted |
 | `ui/DriveScreen.kt` | Displays state and sends user actions back |
+| `ui/PassengerHeader.kt` | Composes local website artwork independently of the shared Discord image |
+| `ui/DiscordPreview.kt` | Shows the outgoing activity, publishing status and last acceptance details |
 | `ui/CommsCordTheme.kt` | Shared colors and Material theme |
 | `app/src/main/res/values/strings.xml` | UI text resources |
 | `app/src/test/.../DriveStateTest.kt` | Session timing and sharing-rule checks |

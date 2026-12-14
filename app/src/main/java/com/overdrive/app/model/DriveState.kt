@@ -98,11 +98,26 @@ data class DriveState(
 
     fun stop(): DriveState = clearLiveInputs().copy(
         mode = null,
+        shareRoadName = false,
         startedAtMillis = null,
         elapsedSeconds = 0,
         startedAtEpochSeconds = null,
         region = null,
         sceneStatus = SceneStatus.Idle,
+    )
+
+    /** A demo gets its own switches, even when the next real drive has already been configured. */
+    internal fun startDemo(nowMillis: Long): DriveState = if (isActive) this else
+        start(DriveMode.Demo, nowMillis).copy(
+            shareSpeed = true, shareMappedLimit = false, shareMusic = true, shareRoadName = false,
+        )
+
+    internal fun finishDemo(previous: DriveState): DriveState = stop().copy(
+        shareSpeed = previous.shareSpeed,
+        shareMusic = previous.shareMusic,
+        shareMappedLimit = previous.shareMappedLimit,
+        shareRoadName = previous.shareRoadName,
+        sampleSpeedKmh = previous.sampleSpeedKmh,
     )
 
     fun clearLiveInputs(): DriveState = copy(

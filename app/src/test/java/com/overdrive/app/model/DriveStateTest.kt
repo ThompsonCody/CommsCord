@@ -10,6 +10,25 @@ import org.junit.Test
 
 class DriveStateTest {
     @Test
+    fun roadSharingExpiresAfterOneLiveDrive() {
+        val drive = DriveState(shareRoadName = true, shareMappedLimit = true).start(DriveMode.Live, 1_000)
+        val next = drive.stop().start(DriveMode.Live, 3_000)
+        assertFalse(next.shareRoadName)
+        assertTrue(next.shareMappedLimit)
+        assertNull(next.currentRoadName)
+    }
+
+    @Test
+    fun demoSwitchesNeverOptTheNextDriveIntoSharing() {
+        val initial = DriveState(shareSpeed = false, shareMusic = false)
+        val demo = initial.startDemo(1_000).copy(shareMappedLimit = true, shareRoadName = true, sampleSpeedKmh = 83)
+        assertNull(demo.discordPublishStartEpochSeconds)
+        assertEquals(initial, demo.finishDemo(initial))
+        val configured = initial.copy(shareRoadName = true, shareMusic = true)
+        assertEquals(configured, configured.startDemo(2_000).finishDemo(configured))
+    }
+
+    @Test
     fun repeatedStartKeepsTheOriginalSession() {
         val state = DriveState().start(DriveMode.Live, 1_000).tick(6_000).start(DriveMode.Demo, 8_000)
         assertTrue(state.isActive)

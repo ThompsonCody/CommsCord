@@ -25,8 +25,8 @@ android {
         applicationId = "com.overdrive.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 18
-        versionName = "0.3.0-alpha.15"
+        versionCode = 19
+        versionName = "0.3.0-alpha.16"
         buildConfigField("String", "ARTWORK_ORIGIN", "\"$artworkOrigin\"")
         buildConfigField("long", "DISCORD_APPLICATION_ID", "${discordId ?: 0}L")
     }

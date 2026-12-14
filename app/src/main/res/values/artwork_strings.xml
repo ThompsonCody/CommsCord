@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="artwork_tab">Artwork</string>
-    <string name="artwork_picker_detail">Choose the image for your activity card.</string>
-    <string name="artwork_current">Currently in use</string>
-    <string name="artwork_choice">Artwork choice</string>
+    <string name="artwork_choice">Choose artwork</string>
     <string name="artwork_road_fallback">Road scene is selected. The icon appears until a scene is available.</string>
     <string name="artwork_custom_fallback">The icon appears while your selected image is unavailable.</string>
     <string name="artwork_icon_current">Your activity card uses the CommsCord logo.</string>
@@ -18,7 +16,7 @@
     <string name="artwork_check" translatable="false">✓</string>
     <string name="artwork_add" translatable="false">＋</string>
     <string name="artwork_icon_detail">Use the CommsCord logo.</string>
-    <string name="artwork_road_detail">Use a scene from your area when available.</string>
+    <string name="artwork_road_detail">A regional image can reveal your general area.</string>
     <string name="artwork_car_detail">Use a photo of your car.</string>
     <string name="artwork_auto_title">Automatic road scene</string>
     <string name="artwork_auto_detail">Show a landscape from your area. The built-in photos cover five regions in British Columbia.</string>

@@ -3,6 +3,7 @@ package com.overdrive.app.discord
 import android.content.res.Resources
 import android.os.SystemClock
 import com.overdrive.app.media.MusicStatus
+import com.overdrive.app.model.DriveMode
 import com.overdrive.app.model.DriveState
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -14,7 +15,33 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-internal enum class DiscordPresenceStatus { Unavailable, Ready, Sending, Accepted, Failed }
+internal enum class DiscordPresenceStatus { Unavailable, Ready, Waiting, Sending, Accepted, ClearRequested, Failed }
+
+/** Only the current session. A callback belongs to the card sent, never to a newer preview. */
+internal data class DiscordDelivery(
+    val status: DiscordPresenceStatus = DiscordPresenceStatus.Ready,
+    val session: Long? = null,
+    val pending: DiscordActivityFields? = null,
+    val accepted: DiscordActivityFields? = null,
+    val acceptedAtMillis: Long? = null,
+) {
+    fun forDrive(drive: DriveState): DiscordDelivery {
+        if (drive.mode == DriveMode.Demo || status == DiscordPresenceStatus.Unavailable) {
+            return DiscordDelivery(DiscordPresenceStatus.Unavailable)
+        }
+        if (!drive.isActive) return DiscordDelivery()
+        if (session != drive.startedAtMillis || status == DiscordPresenceStatus.Ready) {
+            return DiscordDelivery(DiscordPresenceStatus.Waiting)
+        }
+        val current = DiscordActivityFields.from(drive)
+        return when {
+            status == DiscordPresenceStatus.Accepted && accepted != current ||
+                status == DiscordPresenceStatus.Sending && pending != current ->
+                copy(status = DiscordPresenceStatus.Waiting)
+            else -> this
+        }
+    }
+}
 
 internal enum class DiscordUpdateResult { Pending, Accepted, Failed }
 
@@ -30,7 +57,7 @@ internal class DiscordPresence(
     private val client: DiscordPresenceClient?,
 ) {
     private val mutableStatus = MutableStateFlow(
-        if (client == null) DiscordPresenceStatus.Unavailable else DiscordPresenceStatus.Ready,
+        if (client == null) DiscordDelivery(DiscordPresenceStatus.Unavailable) else DiscordDelivery(),
     )
     val status = mutableStatus.asStateFlow()
 
@@ -44,7 +71,7 @@ internal class DiscordPresence(
                     publishSession(publisher, drive, start)
                 } finally {
                     publisher.clear()
-                    mutableStatus.value = DiscordPresenceStatus.Ready
+                    mutableStatus.value = DiscordDelivery()
                     withContext(NonCancellable) {
                         repeat(3) {
                             publisher.runCallbacks()
@@ -62,55 +89,51 @@ internal class DiscordPresence(
     ) {
         var lastSentAt = 0L
         var nextUpdateAt = 0L
-        var pending: DiscordActivityFields? = null
-        var accepted: DiscordActivityFields? = null
+        val session = drive.value.startedAtMillis
+        var delivery = DiscordDelivery(DiscordPresenceStatus.Waiting, session)
         while (true) {
             val now = SystemClock.elapsedRealtime()
             val current = drive.value
             if (current.discordPublishStartEpochSeconds != startedAtEpochSeconds) return
 
             publisher.runCallbacks()
-            if (pending?.hasRevokedField(current) == true || accepted?.hasRevokedField(current) == true) {
+            if (delivery.pending?.hasRevokedField(current) == true || delivery.accepted?.hasRevokedField(current) == true) {
                 // Clear the existing card promptly when a field is withdrawn.
                 publisher.clear()
-                pending = null
-                accepted = null
-                mutableStatus.value = DiscordPresenceStatus.Ready
+                delivery = DiscordDelivery(DiscordPresenceStatus.ClearRequested, session)
             }
 
-            val sent = pending
+            val sent = delivery.pending
             if (sent != null) {
                 when (publisher.takeUpdateResult()) {
                     DiscordUpdateResult.Accepted -> {
-                        accepted = sent
-                        pending = null
-                        mutableStatus.value = DiscordPresenceStatus.Accepted
+                        delivery = DiscordDelivery(
+                            DiscordPresenceStatus.Accepted, session,
+                            accepted = sent, acceptedAtMillis = System.currentTimeMillis(),
+                        )
                     }
                     DiscordUpdateResult.Failed -> {
-                        pending = null
                         nextUpdateAt = now + RETRY_INTERVAL_MS
-                        mutableStatus.value = DiscordPresenceStatus.Failed
+                        delivery = delivery.copy(status = DiscordPresenceStatus.Failed, pending = null)
                     }
                     DiscordUpdateResult.Pending -> if (now - lastSentAt >= CALLBACK_TIMEOUT_MS) {
                         publisher.clear()
-                        accepted = null
-                        pending = null
                         nextUpdateAt = now + RETRY_INTERVAL_MS
-                        mutableStatus.value = DiscordPresenceStatus.Failed
+                        delivery = DiscordDelivery(DiscordPresenceStatus.Failed, session)
                     }
                 }
             }
 
             val fields = DiscordActivityFields.from(current)
-            val needsUpdate = fields != accepted || mutableStatus.value == DiscordPresenceStatus.Failed ||
+            val needsUpdate = fields != delivery.accepted || delivery.status == DiscordPresenceStatus.Failed ||
                 now - lastSentAt >= REFRESH_INTERVAL_MS
-            if (pending == null && needsUpdate && now >= nextUpdateAt) {
-                mutableStatus.value = DiscordPresenceStatus.Sending
+            if (delivery.pending == null && needsUpdate && now >= nextUpdateAt) {
+                delivery = delivery.copy(status = DiscordPresenceStatus.Sending, pending = fields)
                 publisher.update(resources.formatDiscordActivity(current))
-                pending = fields
                 lastSentAt = now
                 nextUpdateAt = now + UPDATE_INTERVAL_MS
             }
+            mutableStatus.value = delivery
             delay(CALLBACK_INTERVAL_MS)
         }
     }

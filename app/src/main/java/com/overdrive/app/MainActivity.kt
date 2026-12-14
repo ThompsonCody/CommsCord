@@ -17,7 +17,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.res.stringResource
+import androidx.core.app.NotificationManagerCompat
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -38,6 +44,7 @@ import com.overdrive.app.ui.DriveAction
 import com.overdrive.app.ui.DriveScreen
 import com.overdrive.app.ui.OfflineMapsScreen
 import com.overdrive.app.ui.OfflineMapsViewModel
+import com.overdrive.app.ui.PassengerSheet
 import com.overdrive.app.ui.SettingsScreen
 
 // Android creates this entry point. Compose owns the UI inside setContent.
@@ -45,12 +52,17 @@ class MainActivity : ComponentActivity() {
     private val commsCord get() = application as CommsCordApplication
     private val drive get() = commsCord.drive
     private var trackAccessGranted by mutableStateOf(false)
+    private var precise by mutableStateOf(false)
+    private var locationEnabled by mutableStateOf(false)
+    private var notifications by mutableStateOf(false)
+    private var openDrive by mutableIntStateOf(0)
     private val offlineMapsViewModel: OfflineMapsViewModel by viewModels {
         viewModelFactory {
             initializer { OfflineMapsViewModel(commsCord.roadMaps, PlaceSearch(applicationContext)) }
         }
     }
     private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        precise = hasPreciseLocation()
         drive.refreshLocationPermission()
         if (drive.state.value.mode == null) {
             if (hasPreciseLocation()) startLiveDrive() else showDriveStartFailed()
@@ -71,8 +83,24 @@ class MainActivity : ComponentActivity() {
             CommsCordTheme {
                 val state by drive.state.collectAsStateWithLifecycle()
                 val discordStatus by drive.discordStatus.collectAsStateWithLifecycle()
+                val delivery = discordStatus.forDrive(state)
+                var locationPrompt by rememberSaveable { mutableStateOf(false) }
+                val screens = rememberSaveableStateHolder()
                 var tab by rememberSaveable { mutableStateOf(CommsCordTab.Live) }
                 var showMaps by rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(openDrive) {
+                    if (openDrive > 0) {
+                        showMaps = false
+                        tab = CommsCordTab.Live
+                    }
+                }
+                if (locationPrompt) PassengerSheet(
+                    R.string.location_title, onDismiss = { locationPrompt = false },
+                    action = R.string.location_continue, onConfirm = { locationPrompt = false; startLiveDrive() },
+                ) {
+                    Text(stringResource(R.string.location_detail))
+                    Text(stringResource(if (state.shareRoadName) R.string.road_shared else R.string.road_private))
+                }
                 BackHandler(enabled = showMaps || tab != CommsCordTab.Live) {
                     if (showMaps) showMaps = false else tab = CommsCordTab.Live
                 }
@@ -80,42 +108,56 @@ class MainActivity : ComponentActivity() {
                     OfflineMapsScreen(offlineMapsViewModel, onBack = { showMaps = false })
                 } else {
                     CommsCordShell(
+                        state = state,
                         tab = tab,
                         onTabChanged = { tab = it },
                         action = {
-                            DriveAction(state.mode, discordStatus, onStart = ::startLiveDrive, onStop = ::endDrive)
+                            DriveAction(
+                                state.mode, delivery.status,
+                                onStart = { if (hasPreciseLocation()) startLiveDrive() else locationPrompt = true },
+                                onStop = { endDrive(); tab = CommsCordTab.Live },
+                            )
                         },
-                    ) { modifier ->
-                        when (tab) {
-                            CommsCordTab.Live -> DriveScreen(
-                                state = state,
-                                discordStatus = discordStatus,
-                                trackAccessGranted = trackAccessGranted,
-                                onDemo = { drive.start(DriveMode.Demo) },
-                                onSpeedChanged = drive::setSpeed,
-                                onShareSpeedChanged = drive::setShareSpeed,
-                                onShareMappedLimitChanged = drive::setShareMappedLimit,
-                                onShareRoadNameChanged = drive::setShareRoadName,
-                                onShareMusicChanged = drive::setShareMusic,
-                                onEnableSpeed = ::requestSpeedLocation,
-                                onLocationSettings = ::openLocationSettings,
-                                onAppSettings = ::openAppSettings,
-                                onEnableMusic = ::openTrackSettings,
-                                modifier = modifier,
-                            )
-                            CommsCordTab.Artwork -> ArtworkScreen(
-                                drive = state,
-                                studio = commsCord.artwork,
-                                onChoose = drive::chooseArtwork,
-                                modifier = modifier,
-                            )
-                            CommsCordTab.Settings -> SettingsScreen(
-                                onOpenMaps = { showMaps = true },
-                                onEnableMusic = ::openTrackSettings,
-                                onLocationSettings = ::openLocationSettings,
-                                onAppSettings = ::openAppSettings,
-                                modifier = modifier,
-                            )
+                    ) { wide ->
+                        screens.SaveableStateProvider(tab) {
+                            when (tab) {
+                                CommsCordTab.Live -> DriveScreen(
+                                    state = state,
+                                    delivery = delivery,
+                                    wide = wide,
+                                    firstDrive = !precise,
+                                    trackAccessGranted = trackAccessGranted,
+                                    onDemo = { drive.start(DriveMode.Demo) },
+                                    onSpeedChanged = drive::setSpeed,
+                                    onShareSpeedChanged = drive::setShareSpeed,
+                                    onShareMappedLimitChanged = drive::setShareMappedLimit,
+                                    onShareRoadNameChanged = drive::setShareRoadName,
+                                    onShareMusicChanged = drive::setShareMusic,
+                                    onEnableSpeed = ::requestSpeedLocation,
+                                    onLocationSettings = ::openLocationSettings,
+                                    onAppSettings = ::openAppSettings,
+                                    onEnableMusic = ::openTrackSettings,
+                                )
+                                CommsCordTab.Artwork -> ArtworkScreen(
+                                    drive = state,
+                                    delivery = delivery,
+                                    wide = wide,
+                                    studio = commsCord.artwork,
+                                    onChoose = drive::chooseArtwork,
+                                )
+                                CommsCordTab.Settings -> SettingsScreen(
+                                    mode = state.mode,
+                                    wide = wide,
+                                    trackAccess = trackAccessGranted,
+                                    locationEnabled = locationEnabled,
+                                    precise = precise,
+                                    notifications = notifications,
+                                    onOpenMaps = { showMaps = true },
+                                    onEnableMusic = ::openTrackSettings,
+                                    onLocationSettings = ::openLocationSettings,
+                                    onAppSettings = ::openAppSettings,
+                                )
+                            }
                         }
                     }
                 }
@@ -123,9 +165,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == DriveService.OPEN_DRIVE) openDrive++
+    }
+
     override fun onResume() {
         super.onResume()
         trackAccessGranted = commsCord.music.hasAccess()
+        precise = hasPreciseLocation()
+        locationEnabled = getSystemService(LocationManager::class.java)?.let { LocationManagerCompat.isLocationEnabled(it) } == true
+        notifications = NotificationManagerCompat.from(this).areNotificationsEnabled()
     }
 
     private fun requestSpeedLocation() {
