@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-alpha.17
+
+Android version code 20.
+
+- Keep Live’s framing and lighting across Artwork and Settings, with one continuous Passenger Seat animation.
+- Bring over the website’s driver nod, rain, passing streetlights and layered highway. Pause playback when the header is hidden, the app is in the background or Android animations are disabled.
+
 ## 0.3.0-alpha.16
 
 Android version code 19.

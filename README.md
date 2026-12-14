@@ -12,6 +12,8 @@ During a live drive, CommsCord automatically requests nearby road data and shows
 
 On a phone, Live opens a compact Glance view during a drive. Tap **Edit shared details** for the switches or **Device readings** for local data. Larger windows put the card and switches side by side. Demo switches stay separate from live sharing choices.
 
+Live, Artwork and Settings share an animated header based on the website’s Passenger Seat scene. It runs locally and pauses when hidden or when Android animations are disabled. The header is decorative. The Discord card uses the selection under **Artwork**.
+
 The preview changes immediately. Tap the line below it to check delivery. Discord acceptance refers to a particular update. A newer card can still be waiting, and only Discord controls who sees it. Removing a field requests a clear before the next send. The notification shows the elapsed time and delivery status without showing the individual readings.
 
 In the Discord-enabled build, **Start drive & share to Discord** automatically publishes from the signed-in Discord Android app on the same phone. Speed, mapped limit, and song sharing are separate choices. Android keeps an explicitly started drive running with a foreground service, which can continue accessing GPS and media when you switch apps. Use **End drive** in the app or its ongoing notification to end it and request a Discord clear. The app stores no drive history.
@@ -63,7 +65,8 @@ Record the changes in [CHANGELOG.md](CHANGELOG.md), verify the build and tests, 
 | `location/RoadIndex.kt` and `location/RoadLimitMatcher.kt` | Match GPS fixes to nearby roads and publish a limit only after two readings agree |
 | `media/AndroidMusicSource.kt` | Reads title and artist from the active media session, if access was granted |
 | `ui/DriveScreen.kt` | Displays state and sends user actions back |
-| `ui/PassengerHeader.kt` | Composes local website artwork independently of the shared Discord image |
+| `ui/PassengerHeader.kt` | Shares the scene across tabs and controls playback based on visibility and motion preferences |
+| `ui/PassengerPainter.kt` and `ui/PassengerMotion.kt` | Draw the layered highway, streetlights, rain and driver using the website’s artwork and timing |
 | `ui/DiscordPreview.kt` | Shows the outgoing activity, publishing status and last acceptance details |
 | `ui/CommsCordTheme.kt` | Shared colors and Material theme |
 | `app/src/main/res/values/strings.xml` | UI text resources |

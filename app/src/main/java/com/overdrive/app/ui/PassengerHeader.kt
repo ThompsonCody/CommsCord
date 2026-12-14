@@ -12,28 +12,48 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.overdrive.app.R
 import com.overdrive.app.model.DriveMode
-import kotlin.random.Random
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun PassengerHeader(tab: CommsCordTab, mode: DriveMode?, glance: Boolean = false, wide: Boolean = false) {
@@ -47,11 +67,10 @@ internal fun PassengerHeader(tab: CommsCordTab, mode: DriveMode?, glance: Boolea
     val height = when {
         glance -> 214.dp
         wide -> 150.dp
-        live -> 114.dp
-        else -> 104.dp
+        else -> 114.dp
     }
     Box(Modifier.fillMaxWidth().heightIn(min = height)) {
-        PassengerScene(tab, active, glance, wide, Modifier.matchParentSize())
+        PassengerScene(glance, wide, Modifier.matchParentSize())
         Column(
             Modifier.padding(horizontal = 18.dp, vertical = 14.dp).align(Alignment.CenterStart),
             verticalArrangement = Arrangement.spacedBy(if (glance) 115.dp else 17.dp),
@@ -81,38 +100,66 @@ internal fun PassengerHeader(tab: CommsCordTab, mode: DriveMode?, glance: Boolea
     }
 }
 
-// The website's two local layers share a 1774 × 887 canvas. Keep the rain and lamps
-// behind the glass, and the decorative scene separate from the Discord image.
+// Keep the loaded artwork and playback position above the tab-specific scroll containers.
+private class PassengerPlayback(val painter: PassengerPainter) {
+    var seconds by mutableDoubleStateOf(0.0)
+
+    suspend fun play() {
+        var last = withFrameNanos { it }
+        while (currentCoroutineContext().isActive) {
+            val now = withFrameNanos { it }
+            val delta = now - last
+            // Match the website's frame limit and avoid jumping ahead after a slow frame.
+            if (delta >= 26_000_000L) {
+                seconds += delta.coerceAtMost(80_000_000L) / 1_000_000_000.0
+                last = now
+            }
+        }
+    }
+}
+
+private val LocalPlayback = staticCompositionLocalOf<PassengerPlayback?> { null }
+
 @Composable
-private fun PassengerScene(
-    tab: CommsCordTab, active: Boolean, glance: Boolean, wide: Boolean, modifier: Modifier,
-) {
-    val road = ImageBitmap.imageResource(R.drawable.passenger_highway)
-    val cabin = ImageBitmap.imageResource(R.drawable.passenger_cabin)
+internal fun ProvidePassengerScene(content: @Composable () -> Unit) {
+    val resources = LocalResources.current
+    val playback by produceState<PassengerPlayback?>(null, resources) {
+        value = withContext(Dispatchers.Default) { PassengerPlayback(PassengerPainter(resources)) }
+    }
+    CompositionLocalProvider(LocalPlayback provides playback, content = content)
+}
+
+@Composable
+private fun PassengerScene(glance: Boolean, wide: Boolean, modifier: Modifier) {
+    val playback = LocalPlayback.current ?: return
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(playback, visible, lifecycle) {
+        if (!visible) return@LaunchedEffect
+        val motion = currentCoroutineContext()[MotionDurationScale]
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            snapshotFlow { motion?.scaleFactor != 0f }.collectLatest { enabled ->
+                if (enabled) playback.play()
+            }
+        }
+    }
+
     val navy = MaterialTheme.colorScheme.background
     val fontScale = LocalDensity.current.fontScale
-    Box(modifier.drawWithCache {
-        val dashboard = tab == CommsCordTab.Settings
+    // Only this decorative layer reads the clock. The controls and Discord preview stay still.
+    Box(modifier.onGloballyPositioned { visible = !it.boundsInWindow().isEmpty }.graphicsLayer().drawWithCache {
         val width = when {
             glance -> maxOf(size.width * 1.12f, size.height * 1.95f)
             wide -> minOf(size.width * .89f, 530.dp.toPx())
-            dashboard -> size.width * .97f
             else -> size.width * .89f
         }
-        val scale = width / road.width
+        val scale = width / PassengerMotion.WIDTH
         val left = when {
-            dashboard -> size.width - width
-            tab == CommsCordTab.Artwork -> size.width - width
             glance -> (size.width - width) * .22f
             wide -> size.width - width * .96f
             else -> size.width * .29f
         }
-        val top = when {
-            dashboard -> size.height * .52f - width * .25f
-            tab == CommsCordTab.Artwork -> size.height * .58f - width * .21f
-            glance -> size.height * .53f - width * .25f
-            else -> size.height * .46f - width * .173f
-        }
+        val top = if (glance) size.height * .53f - width * .25f else size.height * .46f - width * .173f
         val fadeStart = if (glance) .02f else (.37f * fontScale).coerceIn(.32f, .81f)
         val fadeEnd = if (glance) .46f else (fadeStart + .25f).coerceAtMost(.99f)
         val shade = Brush.horizontalGradient(
@@ -121,40 +168,18 @@ private fun PassengerScene(
         val edges = Brush.verticalGradient(
             0f to navy, .16f to navy.copy(alpha = 0f), (if (glance) .60f else .78f) to navy.copy(alpha = 0f), 1f to navy,
         )
-        val random = Random(1582)
-        val drops = List(108) {
-            val start = Offset(random.nextFloat() * 1080f + 690f, random.nextFloat() * 520f)
-            start to start + Offset(-8f, 10f + random.nextFloat() * 26f)
-        }
-        val lamps = listOf(953f, 1044f, 1155f, 1300f, 1480f, 1620f).mapIndexed { index, x ->
-            val point = Offset(x + if (active) 23f else 0f, if (index % 2 == 0) 320f else 206f)
-            val light = if ((index % 3 == 0) == active) Color(0xFFFFB061) else Color(0xFFA5CAFF)
-            point to Brush.radialGradient(listOf(light, light.copy(alpha = .22f), Color.Transparent), point, 65f)
-        }
         val glass = Brush.radialGradient(
-            listOf(Color(0x554F70DE), Color.Transparent), Offset(1240f, 335f), 470f,
+            listOf(Color(0x334F70DE), Color.Transparent), Offset(1240f, 335f), 470f,
         )
         val light = Brush.radialGradient(
-            listOf(if (active) Color(0x44FF9954) else Color(0x337775EA), Color.Transparent),
-            Offset(809f, 280f), 260f,
+            listOf(Color(0x337775EA), Color.Transparent), Offset(809f, 280f), 260f,
         )
-        val brightness = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(1.29f, 1.29f, 1.36f, 1f) })
         onDrawBehind {
             clipRect {
                 withTransform({ translate(left, top); scale(scale, scale, Offset.Zero) }) {
-                    drawImage(road, Offset(0f, -125f), colorFilter = brightness)
+                    playback.painter.draw(drawContext.canvas.nativeCanvas, playback.seconds)
                     drawCircle(glass, 470f, Offset(1240f, 335f))
-                    lamps.forEach { (point, glow) ->
-                        drawLine(Color(0xFF263450), point, point.copy(y = 455f), 5f)
-                        drawCircle(glow, 65f, point)
-                        drawLine(Color(0xFFFFF2DF), point - Offset(10f, 0f), point + Offset(10f, 0f), 6f)
-                    }
-                    if (active) drawLine(Color(0xCCFF9464), Offset(1050f, 380f), Offset(1290f, 380f), 4f)
-                    drops.forEach { (start, end) -> drawLine(Color(0x63CCE2FF), start, end, 2f) }
-                    if (tab != CommsCordTab.Artwork) {
-                        drawImage(cabin, colorFilter = brightness)
-                        drawCircle(light, 260f, Offset(809f, 280f))
-                    }
+                    drawCircle(light, 260f, Offset(809f, 280f))
                 }
                 drawRect(shade)
                 drawRect(edges)

@@ -61,7 +61,7 @@ internal fun CommsCordShell(
                 }
                 Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.weight(1f).widthIn(max = if (wide) 1100.dp else 580.dp).fillMaxWidth()) {
-                        content(wide)
+                        ProvidePassengerScene { content(wide) }
                     }
                     Column(
                         Modifier.widthIn(max = if (wide) 1100.dp else 580.dp).fillMaxWidth()

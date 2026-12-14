@@ -1,8 +1,10 @@
-# CommsCord 0.3.0-alpha.16
+# CommsCord 0.3.0-alpha.17
 
 Install the supplied APK on an Android 8.0 or newer phone. To transfer it without a cable, attach the APK to a Discord channel, download it on your phone, and open the file from Downloads. Use the ZIP if Discord rejects the direct APK, then extract it before opening the APK. If Android asks, allow installation from the file app that opened it.
 
 ## Try at your desk
+
+Switch between **Live**, **Artwork** and **Settings**. The driver, rain and passing streetlights should continue across tabs. Android’s **Remove animations** setting keeps the header still. This scene stays on your phone.
 
 1. Open CommsCord and choose **Try a demo**. The example speed, mapped limit, track and elapsed time work anywhere with no setup.
 2. Turn on **Mapped limit** under **Include on Discord**. The demo card adds the sample limit. Open **Device readings** and move the slider to see the speed update. Use **Hide shared details** to try Glance view on a phone.
